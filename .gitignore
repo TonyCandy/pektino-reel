@@ -1,0 +1,17 @@
+# Android / Gradle build artifacts
+build/
+.gradle/
+.kotlin/
+local.properties
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Agent working dirs
+.screenshots/
+
+# APKs are published as GitHub Release assets, not tracked in git
+*.apk
+*.aab

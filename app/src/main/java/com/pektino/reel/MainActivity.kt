@@ -1,0 +1,495 @@
+package com.pektino.reel
+
+import android.os.Bundle
+import android.view.View
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.media3.common.util.UnstableApi
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
+import androidx.viewpager2.widget.ViewPager2
+import com.pektino.reel.data.DownloadRecord
+import com.pektino.reel.data.DownloadStore
+import com.pektino.reel.data.FavoriteStore
+import com.pektino.reel.data.ProxySettings
+import com.pektino.reel.data.SiteApi
+import com.pektino.reel.data.VideoEntry
+import com.pektino.reel.databinding.ActivityMainBinding
+import com.pektino.reel.playback.PlayerPool
+import com.pektino.reel.ui.DownloadAdapter
+import com.pektino.reel.ui.GridAdapter
+import com.pektino.reel.ui.ReelAdapter
+import kotlin.concurrent.thread
+
+@UnstableApi
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        const val PREFS = "settings"
+        const val KEY_CLEAR_ON_EXIT = "clear_on_exit"
+        const val FAV_TAB = 4
+        const val DL_TAB = 5
+    }
+
+    private enum class Mode { GRID, REEL }
+
+    private class TabState {
+        val items = ArrayList<VideoEntry>()
+        var page = 0
+        var loading = false
+        var end = false
+        var lastError: String? = null
+        /** 沉浸模式当前页位置——按页签隔离，避免切换页签后位置串台 */
+        var reelIndex = 0
+    }
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var gridAdapter: GridAdapter
+    private var reelAdapter: ReelAdapter? = null
+    private val reelAdapters = HashMap<Int, ReelAdapter>()
+    private val tabStates = Array(6) { TabState() }
+    private val tabViews = ArrayList<TextView>()
+    private lateinit var downloadAdapter: DownloadAdapter
+    private var currentTab = 0
+    private var mode = Mode.GRID
+    private var lastPlayedUrl: String? = null
+
+    private fun playIfChanged(position: Int, items: List<VideoEntry>) {
+        val entry = items.getOrNull(position) ?: return
+        if (entry.url != lastPlayedUrl) {
+            lastPlayedUrl = entry.url
+            PlayerPool.playAt(entry)
+        }
+    }
+
+    private fun attachCurrentHolder(pos: Int) {
+        val rv = binding.reelPager.getChildAt(0) as? RecyclerView ?: return
+        val vh = rv.findViewHolderForAdapterPosition(pos) as? ReelAdapter.Holder ?: return
+        reelAdapter?.attachIfCurrent(vh, pos)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        // 状态栏/导航栏让位：顶栏 padding = 状态栏高度，内容 padding = 导航栏高度
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
+            binding.topBar.setPadding(
+                binding.topBar.paddingLeft, bars.top,
+                binding.topBar.paddingRight, binding.topBar.paddingBottom
+            )
+            binding.content.setPadding(0, 0, 0, bars.bottom)
+            insets
+        }
+
+        FavoriteStore.init(this)
+        DownloadStore.init(this)
+        PlayerPool.init(applicationContext)
+
+        setupTopBar()
+        setupTabs()
+
+        gridAdapter = GridAdapter(::onGridClick, ::onGridFav)
+        binding.gridRecycler.layoutManager =
+            StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
+        binding.gridRecycler.adapter = gridAdapter
+        binding.gridRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                if (dy <= 0) return
+                val lm = rv.layoutManager as? StaggeredGridLayoutManager ?: return
+                val positions = lm.findLastVisibleItemPositions(null)
+                if (positions.any { it >= gridAdapter.itemCount - 4 }) {
+                    loadTab(currentTab)
+                }
+            }
+        })
+
+        downloadAdapter = DownloadAdapter(emptyList(), ::onPlayDownload, ::onDeleteDownload)
+        binding.downloadRecycler.layoutManager = LinearLayoutManager(this)
+        binding.downloadRecycler.adapter = downloadAdapter
+
+        // 抖音式上下滑动切换视频
+        binding.reelPager.orientation = ViewPager2.ORIENTATION_VERTICAL
+        binding.reelPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                val items = tabStates[currentTab].items
+                if (position < 0 || position >= items.size) return
+                tabStates[currentTab].reelIndex = position
+                reelAdapter?.setActive(position)
+                attachCurrentHolder(position)
+                playIfChanged(position, items)
+                if (position >= items.size - 2) loadTab(currentTab)
+            }
+        })
+
+        loadTab(0)
+        // 多线程并发预取其余页签首页：切页签秒出内容
+        prefetchAllTabs()
+    }
+
+    /** 其余页签并行预取第一页（各自独立线程，失败静默，用户进入时再正式加载） */
+    private fun prefetchAllTabs() {
+        for (idx in SiteApi.TABS.indices) {
+            if (idx == currentTab) continue
+            val st = tabStates[idx]
+            if (st.loading || st.items.isNotEmpty()) continue
+            st.loading = true
+            thread {
+                val fetched = try {
+                    SiteApi.fetch(SiteApi.TABS[idx].route, 1)
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread {
+                    st.loading = false
+                    if (fetched != null && fetched.isNotEmpty() && st.items.isEmpty()) {
+                        st.page = 1
+                        st.items.addAll(fetched)
+                        // 非当前页签只刷新缓存 adapter；当前页签则直接上屏
+                        renderTab(idx, keepPosition = true)
+                        PlayerPool.addToPlaylist(fetched)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setupTopBar() {
+        binding.btnMode.setOnClickListener {
+            mode = if (mode == Mode.GRID) Mode.REEL else Mode.GRID
+            renderTab(currentTab, keepPosition = true)
+        }
+        binding.btnSite.setOnClickListener {
+            startActivity(android.content.Intent(this, WebViewActivity::class.java))
+        }
+        binding.btnProxy.text = ProxySettings.statusText()
+        binding.btnProxy.setOnClickListener { showProxyDialog() }
+        updateClearLabel()
+        binding.btnClear.setOnClickListener {
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val enabled = !prefs.getBoolean(KEY_CLEAR_ON_EXIT, false)
+            prefs.edit().putBoolean(KEY_CLEAR_ON_EXIT, enabled).apply()
+            updateClearLabel()
+            Toast.makeText(
+                this,
+                if (enabled) "退出时将清除视频缓存" else "退出时保留视频缓存",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun updateClearLabel() {
+        binding.btnClear.text =
+            if (getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getBoolean(KEY_CLEAR_ON_EXIT, false)
+            ) "清缓存:开" else "清缓存:关"
+    }
+
+    private fun setupTabs() {
+        val titles = SiteApi.TABS.map { it.title } + "收藏" + "下载"
+        titles.forEachIndexed { idx, title ->
+            val tv = TextView(this)
+            tv.text = title
+            tv.setPadding(16, 8, 16, 8)
+            tv.textSize = 14f
+            tv.layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() }
+            tv.setOnClickListener {
+                if (currentTab != idx) {
+                    currentTab = idx
+                    if (idx == FAV_TAB) refreshFavTab()
+                    if (idx == DL_TAB) refreshDownloadTab()
+                    renderTab(idx)
+                }
+            }
+            binding.tabBar.addView(tv)
+            tabViews.add(tv)
+        }
+        highlightTab()
+    }
+
+    private fun highlightTab() {
+        tabViews.forEachIndexed { idx, tv ->
+            val active = idx == currentTab
+            tv.setTextColor(
+                if (active) 0xFFFF4D6D.toInt() else 0x99FFFFFF.toInt()
+            )
+            tv.paint.isFakeBoldText = active
+            tv.background = if (active) {
+                androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_tab_active)
+            } else {
+                null
+            }
+        }
+    }
+
+    private fun loadTab(idx: Int) {
+        val st = tabStates[idx]
+        // 下载页签：纯本地数据，不发起网络请求
+        if (idx == DL_TAB) {
+            st.end = true
+            renderTab(idx)
+            return
+        }
+        if (st.loading || st.end) return
+        st.loading = true
+        // loadingView 全局单例：只代表"当前页签在等首屏数据"
+        if (idx == currentTab && st.items.isEmpty()) {
+            binding.loadingView.visibility = View.VISIBLE
+        }
+        thread {
+            var fetched: List<VideoEntry>? = null
+            var error: Exception? = null
+            try {
+                fetched = if (idx == FAV_TAB) {
+                    FavoriteStore.all()
+                } else {
+                    SiteApi.fetch(SiteApi.TABS[idx].route, st.page + 1)
+                }
+            } catch (e: Exception) {
+                error = e
+            }
+            runOnUiThread {
+                try {
+                    st.loading = false
+                    if (error != null) {
+                        st.lastError = error.message ?: error.javaClass.simpleName
+                    } else if (fetched!!.isEmpty()) {
+                        st.end = true
+                    } else {
+                        st.lastError = null
+                        st.page++
+                        st.items.addAll(fetched!!)
+                    }
+                    // 先刷新界面（renderTab 内部管理 loadingView 显隐，且非当前页签不碰 UI）；
+                    // 预加载放在 UI 更新之后且已隔离异常
+                    renderTab(idx, keepPosition = true)
+                    if (fetched != null && fetched.isNotEmpty()) {
+                        PlayerPool.addToPlaylist(fetched)
+                    }
+                } catch (e: Exception) {
+                    st.loading = false
+                    st.lastError = e.message ?: e.javaClass.simpleName
+                    try {
+                        renderTab(idx, keepPosition = true)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderTab(idx: Int, keepPosition: Boolean = false) {
+        // 非当前页签：只静默刷新缓存 adapter，绝不改动当前界面
+        if (idx != currentTab) {
+            reelAdapters[idx]?.replace(tabStates[idx].items)
+            return
+        }
+        highlightTab()
+        val st = tabStates[idx]
+
+        // 下载页签：只显示本地记录列表
+        if (idx == DL_TAB) {
+            binding.gridRecycler.visibility = View.GONE
+            binding.reelPager.visibility = View.GONE
+            binding.loadingView.visibility = View.GONE
+            binding.downloadRecycler.visibility = View.VISIBLE
+            val records = DownloadStore.all()
+            downloadAdapter.replace(records)
+            binding.emptyView.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
+            binding.emptyView.text = "还没有下载"
+            binding.emptyView.setOnClickListener(null)
+            return
+        }
+        binding.downloadRecycler.visibility = View.GONE
+
+        val inReel = mode == Mode.REEL
+        binding.gridRecycler.visibility = if (inReel) View.GONE else View.VISIBLE
+        binding.reelPager.visibility = if (inReel) View.VISIBLE else View.GONE
+        binding.btnMode.text = if (inReel) "网格" else "沉浸"
+        // loadingView 是全局单例：按当前页签状态决定显隐，避免切页签时残留
+        binding.loadingView.visibility =
+            if (st.loading && st.items.isEmpty()) View.VISIBLE else View.GONE
+
+        if (inReel) {
+            // 每个页签复用同一个 adapter，避免反复重建导致 ViewPager2 空白
+            val ad = reelAdapters.getOrPut(idx) {
+                ReelAdapter(st.items, showController = false, onTap = {
+                    PlayerPool.togglePlayPause()
+                })
+            }
+            ad.replace(st.items)
+            if (binding.reelPager.adapter !== ad) binding.reelPager.adapter = ad
+            reelAdapter = ad
+            val start = if (keepPosition) {
+                st.reelIndex.coerceIn(0, (st.items.size - 1).coerceAtLeast(0))
+            } else {
+                st.reelIndex = 0
+                0
+            }
+            ad.setActive(start)
+            if (!keepPosition) lastPlayedUrl = null
+            binding.reelPager.post {
+                // 页签守卫：快速切换页签时，旧页签的 post 不得在新页签上执行
+                if (currentTab != idx || mode != Mode.REEL) return@post
+                if (binding.reelPager.currentItem != start) {
+                    binding.reelPager.setCurrentItem(start, false)
+                }
+                attachCurrentHolder(start)
+                playIfChanged(start, st.items)
+            }
+            if (st.items.isEmpty()) loadTab(idx)
+        } else {
+            PlayerPool.pause()
+            lastPlayedUrl = null
+            gridAdapter.replace(st.items)
+            if (!keepPosition) binding.gridRecycler.scrollToPosition(0)
+            if (st.items.isEmpty() && !st.loading && !st.end) loadTab(idx)
+        }
+
+        val showEmpty = st.items.isEmpty() && !st.loading
+        binding.emptyView.visibility = if (showEmpty) View.VISIBLE else View.GONE
+        binding.emptyView.text = when {
+            st.lastError != null -> "加载失败：${st.lastError}\n\n点击重试"
+            idx == FAV_TAB -> "还没有收藏，点视频右上的心形即可收藏"
+            else -> "暂无内容"
+        }
+        binding.emptyView.setOnClickListener {
+            if (showEmpty && st.lastError != null) {
+                st.lastError = null
+                if (idx != FAV_TAB) st.end = false
+                loadTab(idx)
+            }
+        }
+    }
+
+    private fun onGridClick(entry: VideoEntry, position: Int) {
+        PlayerActivity.items = tabStates[currentTab].items
+        PlayerActivity.startIndex = position
+        startActivity(android.content.Intent(this, PlayerActivity::class.java))
+    }
+
+    private fun onGridFav(entry: VideoEntry, position: Int) {
+        toggleFav(entry) { gridAdapter.notifyItemChanged(position) }
+    }
+
+    /** 收藏页签数据直接从本地同步（无网络、无分页），每次进入/变化时强制刷新 */
+    private fun refreshFavTab() {
+        val st = tabStates[FAV_TAB]
+        st.items.clear()
+        st.items.addAll(FavoriteStore.all())
+        st.page = 0
+        st.end = true // 本地数据一次到位，阻止 loadTab 再发起网络请求
+        st.loading = false
+        st.lastError = null
+        reelAdapters[FAV_TAB]?.replace(st.items)
+    }
+
+    private fun refreshDownloadTab() {
+        val records = DownloadStore.all()
+        downloadAdapter.replace(records)
+        if (currentTab == DL_TAB) {
+            binding.emptyView.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun onPlayDownload(r: DownloadRecord) {
+        val entry = VideoEntry(
+            dbId = r.dbId,
+            url = r.localUri,
+            thumb = "",
+            durationSec = r.durationSec,
+            tweetUrl = "",
+            account = r.account,
+            favorites = r.favorites
+        )
+        PlayerActivity.items = listOf(entry)
+        PlayerActivity.startIndex = 0
+        startActivity(android.content.Intent(this, PlayerActivity::class.java))
+    }
+
+    private fun onDeleteDownload(r: DownloadRecord) {
+        runCatching {
+            if (r.localUri.startsWith("content:")) {
+                contentResolver.delete(android.net.Uri.parse(r.localUri), null, null)
+            } else if (r.localUri.startsWith("file:")) {
+                java.io.File(android.net.Uri.parse(r.localUri).path!!).delete()
+            } else if (r.localUri.startsWith("/")) {
+                java.io.File(r.localUri).delete()
+            }
+        }
+        DownloadStore.remove(r.dbId)
+        refreshDownloadTab()
+        Toast.makeText(this, "已删除下载记录", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toggleFav(entry: VideoEntry, after: () -> Unit) {
+        val added = FavoriteStore.toggle(entry, this)
+        after()
+        // 无条件同步收藏页签数据（不管在哪个页签/形态收藏的），保证进收藏页一定看到最新
+        refreshFavTab()
+        if (currentTab == FAV_TAB) {
+            renderTab(FAV_TAB, keepPosition = true)
+        }
+        Toast.makeText(this, if (added) "已收藏" else "已取消收藏", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showProxyDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_proxy, null)
+        val relay = view.findViewById<android.widget.EditText>(R.id.relayEdit)
+        val host = view.findViewById<android.widget.EditText>(R.id.proxyHostEdit)
+        val port = view.findViewById<android.widget.EditText>(R.id.proxyPortEdit)
+        val typeBtn = view.findViewById<TextView>(R.id.btnProxyType)
+        relay.setText(ProxySettings.relayPrefix)
+        host.setText(ProxySettings.proxyHost)
+        if (ProxySettings.proxyPort > 0) port.setText(ProxySettings.proxyPort.toString())
+        var type = ProxySettings.proxyType
+        typeBtn.text = "类型:${type.uppercase()}"
+        typeBtn.setOnClickListener {
+            type = if (type == "http") "socks" else "http"
+            typeBtn.text = "类型:${type.uppercase()}"
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("视频线路")
+            .setView(view)
+            .setPositiveButton("保存") { _, _ ->
+                ProxySettings.save(
+                    this,
+                    relay.text.toString(),
+                    type,
+                    host.text.toString(),
+                    port.text.toString().toIntOrNull() ?: 0
+                )
+                PlayerPool.rebuild()
+                SiteApi.refreshNetwork()
+                binding.btnProxy.text = ProxySettings.statusText()
+                Toast.makeText(this, "线路已更新", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        val clear =
+            getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_CLEAR_ON_EXIT, false)
+        if (clear) {
+            PlayerPool.clearCacheNow()
+        } else {
+            PlayerPool.pause()
+        }
+    }
+}
