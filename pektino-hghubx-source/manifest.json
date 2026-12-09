@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "id": "com.pektino.reel",
+  "name": "Pektino X视频收藏榜",
+  "version": "1.1.0",
+  "apiVersion": "1",
+  "description": "pektino.com 的 X/Twitter 免费视频收藏榜：每日/每周/每月/全部四个榜单 + 标签浏览 + 标签搜索。单集 MP4 直连播放。",
+  "author": "pektino-reel",
+  "runtime": {
+    "kind": "quickjs",
+    "entry": "source.js"
+  },
+  "network": {
+    "origins": ["https://pektino.com"],
+    "mediaOrigins": ["https://pektino.com", "https://video.twimg.com", "https://pbs.twimg.com"],
+    "publishOrigins": []
+  },
+  "capabilities": {
+    "home": true,
+    "search": true,
+    "catalog": {
+      "categories": true,
+      "tags": true,
+      "rankings": false,
+      "authors": false
+    },
+    "detail": {
+      "episodes": true,
+      "related": false,
+      "comments": false
+    },
+    "playback": {
+      "hls": false,
+      "mp4": true,
+      "subtitles": false
+    },
+    "posts": false,
+    "account": false,
+    "lines": false
+  },
+  "catalog": {
+    "channels": [
+      {
+        "id": "timely",
+        "label": "每日",
+        "sorts": [
+          { "key": "favorite", "name": "收藏最多", "default": true },
+          { "key": "pv", "name": "播放最多" },
+          { "key": "created", "name": "最新发布" }
+        ]
+      },
+      {
+        "id": "weekly",
+        "label": "每周",
+        "sorts": [
+          { "key": "favorite", "name": "收藏最多", "default": true },
+          { "key": "pv", "name": "播放最多" },
+          { "key": "created", "name": "最新发布" }
+        ]
+      },
+      {
+        "id": "monthly",
+        "label": "每月",
+        "sorts": [
+          { "key": "favorite", "name": "收藏最多", "default": true },
+          { "key": "pv", "name": "播放最多" },
+          { "key": "created", "name": "最新发布" }
+        ]
+      },
+      {
+        "id": "all",
+        "label": "全部",
+        "sorts": [
+          { "key": "favorite", "name": "收藏最多", "default": true },
+          { "key": "pv", "name": "播放最多" },
+          { "key": "created", "name": "最新发布" }
+        ]
+      }
+    ]
+  }
+}
