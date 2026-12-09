@@ -108,6 +108,7 @@ gradle.bat assembleDebug --console=plain
 开发过程中参考了以下外部内容：
 
 - **油猴脚本「Twitter排行榜：优化版」**（sleazyfork [#565582](https://sleazyfork.org/scripts/565582)，作者 Chris_C，MIT 许可）：解析新鲜直链、绕过 twimg 403 的思路来源。脚本副本保留在本仓库根目录 [`cf777f12-86ff-40bb-8346-81a046eede3d.js`](cf777f12-86ff-40bb-8346-81a046eede3d.js)，仅作开发参考存档，版权归原作者。
+- 文件夹pektino-hghubx-source内pektino.json是针对HGhubX的一个源编辑，以后如果升级可以复制地址链接https://raw.githubusercontent.com/TonyCandy/pektino-reel/main/pektino-hghubx-source/pektino.json
 
 除此之外项目无其他外部拉取的库或代码；所有依赖均通过 Gradle 坐标管理（见 `app/build.gradle.kts`），如后续引入 vendored 代码会同步备份到本仓库。
 
