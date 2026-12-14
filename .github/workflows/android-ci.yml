@@ -10,6 +10,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # 发布 Release 需要 GITHUB_TOKEN 具备写权限（新仓库默认只读）
+    permissions:
+      contents: write
     env:
       # 可选正式签名：在仓库 Settings → Secrets → Actions 添加
       # PEKTINO_KEYSTORE_B64（keystore 文件的 base64）与
