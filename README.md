@@ -10,6 +10,7 @@
 - 🗂️ **站点页签全移植**：每日 / 每周 / 每月 / 所有时间 / 收藏 / 下载（收藏与下载为本地持久化，原站收藏存 localStorage App 侧拿不到）
 - 🎛️ **播放控制**：倍速 0.5x~3.0x、横竖屏切换、静音、进度条、收藏、下载到 `Download/pektino`
 - 👆 **手势**：左右滑直接 seek（实时预览目标时间，松手生效）、单击呼出控制条、竖滑翻页
+- ↩️ **位置记忆**：退出播放后回到正在观看的视频在瀑布流中的位置；Activity 被系统回收重建后也能恢复页签/形态/滚动位置
 - 💾 **智能缓存**：SimpleCache 1024MB LRU + 以视频 ID 为稳定缓存键（URL 变体共用一份缓存）
 - 🌐 **线路设置**：内置中转前缀重写 / HTTP / SOCKS 代理兜底
 
@@ -102,6 +103,7 @@ gradle.bat assembleDebug --console=plain
 | v2.9 | 控制条显隐去动画；seek 手势改左右滑直接触发；预载激进策略（前方 10 条×10s）；缓存扩到 1024MB |
 | v3.0 | 缓存键改视频 ID（dbId），URL 变体共用缓存；404 自动清坏缓存换源 |
 | v3.5 | 正式版：确认缓存机制全程正常（v3.1~v3.4 为诊断版本），恢复激进预载，移除诊断代码，保留单层 CacheDataSource 结构 |
+| v3.6 | **退出播放回到正在观看的视频**：PlayerActivity 翻页时持续记录 lastEntry，MainActivity.onResume 按 dbId 定位并 scrollToPositionWithOffset 恢复（找不到时才回顶）；补齐 savedInstanceState 保存/恢复（页签/形态/滚动位置），修 Activity 被系统回收重建后回顶的问题 |
 
 ## 参考项目
 

@@ -33,6 +33,12 @@ class MainActivity : AppCompatActivity() {
         const val KEY_CLEAR_ON_EXIT = "clear_on_exit"
         const val FAV_TAB = 4
         const val DL_TAB = 5
+
+        // savedInstanceState 恢复键：Activity 被系统回收重建后回到原页签/原位置
+        private const val KEY_STATE_TAB = "restore_tab"
+        private const val KEY_STATE_MODE = "restore_mode"
+        private const val KEY_STATE_GRID_POS = "restore_grid_pos"
+        private const val KEY_STATE_REEL_POS = "restore_reel_pos"
     }
 
     private enum class Mode { GRID, REEL }
@@ -57,6 +63,14 @@ class MainActivity : AppCompatActivity() {
     private var currentTab = 0
     private var mode = Mode.GRID
     private var lastPlayedUrl: String? = null
+
+    // ── "退出播放回到正在观看的视频"待恢复状态 ──
+    // pendingRestoreDbId：按 dbId 精确定位退出播放前正在看的视频（会话内交接，优先）
+    // pendingRestorePos：Activity 被系统回收重建后按保存的首可见位置近似恢复（兑底）
+    // pendingRestoreTab：恢复目标所属页签；手动切页签即作废
+    private var pendingRestoreDbId: Int? = null
+    private var pendingRestorePos: Int = -1
+    private var pendingRestoreTab: Int = -1
 
     private fun playIfChanged(position: Int, items: List<VideoEntry>) {
         val entry = items.getOrNull(position) ?: return
@@ -91,6 +105,17 @@ class MainActivity : AppCompatActivity() {
             )
             binding.content.setPadding(0, 0, 0, bars.bottom)
             insets
+        }
+
+        // 恢复被系统回收前的界面状态：页签/形态/滚动位置（进程内重建时精确，
+        // 进程被杀后按保存的首可见位置近似恢复）
+        if (savedInstanceState != null) {
+            currentTab = savedInstanceState.getInt(KEY_STATE_TAB, 0)
+                .coerceIn(0, SiteApi.TABS.size - 1)
+            mode = Mode.entries.getOrElse(savedInstanceState.getInt(KEY_STATE_MODE, 0)) { Mode.GRID }
+            pendingRestorePos = savedInstanceState.getInt(KEY_STATE_GRID_POS, -1)
+            if (pendingRestorePos >= 0) pendingRestoreTab = currentTab
+            tabStates[currentTab].reelIndex = savedInstanceState.getInt(KEY_STATE_REEL_POS, 0)
         }
 
         FavoriteStore.init(this)
@@ -133,7 +158,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        loadTab(0)
+        loadTab(currentTab)
         // 多线程并发预取其余页签首页：切页签秒出内容
         prefetchAllTabs()
     }
@@ -209,6 +234,8 @@ class MainActivity : AppCompatActivity() {
             ).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() }
             tv.setOnClickListener {
                 if (currentTab != idx) {
+                    // 手动切页签视为放弃未完成的位置恢复
+                    clearPendingRestore()
                     currentTab = idx
                     if (idx == FAV_TAB) refreshFavTab()
                     if (idx == DL_TAB) refreshDownloadTab()
@@ -356,6 +383,8 @@ class MainActivity : AppCompatActivity() {
             PlayerPool.pause()
             lastPlayedUrl = null
             gridAdapter.replace(st.items)
+            // 首屏数据就位后尝试恢复"正在观看的视频"位置（onResume 时数据可能尚未到达）
+            tryResolvePendingRestore()
             if (!keepPosition) binding.gridRecycler.scrollToPosition(0)
             if (st.items.isEmpty() && !st.loading && !st.end) loadTab(idx)
         }
@@ -480,6 +509,79 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("取消", null)
             .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从播放页返回：恢复"退出前正在观看的视频"的位置。
+        // 生命周期上 MainActivity.onResume 先于 PlayerActivity.onDestroy 执行，
+        // 因此播放页在翻页时持续记录 lastEntry，这里读取一次后清空。
+        PlayerActivity.lastEntry?.let { watched ->
+            PlayerActivity.lastEntry = null
+            pendingRestoreDbId = watched.dbId.takeIf { it > 0 }
+            pendingRestorePos = -1
+            pendingRestoreTab = currentTab
+        }
+        tryResolvePendingRestore()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_STATE_TAB, currentTab)
+        outState.putInt(KEY_STATE_MODE, mode.ordinal)
+        if (mode == Mode.GRID) {
+            val lm = binding.gridRecycler.layoutManager as? StaggeredGridLayoutManager
+            outState.putInt(
+                KEY_STATE_GRID_POS,
+                lm?.findFirstVisibleItemPositions(null)?.minOrNull() ?: -1
+            )
+        }
+        outState.putInt(KEY_STATE_REEL_POS, tabStates[currentTab].reelIndex)
+    }
+
+    private fun clearPendingRestore() {
+        pendingRestoreDbId = null
+        pendingRestorePos = -1
+        pendingRestoreTab = -1
+    }
+
+    private fun scrollToGrid(pos: Int, forTab: Int) {
+        binding.gridRecycler.post {
+            // post 期间用户可能已切页签/切形态，守卫避免恢复位置打到别的页签
+            if (currentTab != forTab || mode != Mode.GRID) return@post
+            val lm = binding.gridRecycler.layoutManager as? StaggeredGridLayoutManager
+                ?: return@post
+            val clamped = pos.coerceIn(0, (gridAdapter.itemCount - 1).coerceAtLeast(0))
+            lm.scrollToPositionWithOffset(clamped, 0)
+        }
+    }
+
+    private fun tryResolvePendingRestore() {
+        if (pendingRestoreTab != currentTab || mode != Mode.GRID) return
+        val st = tabStates[currentTab]
+        if (st.items.isEmpty()) return // 首屏数据未就位，renderTab 后会再试
+        val dbId = pendingRestoreDbId
+        if (dbId != null) {
+            val idx = st.items.indexOfFirst { it.dbId == dbId }
+            if (idx >= 0) {
+                pendingRestoreDbId = null
+                pendingRestoreTab = -1
+                st.reelIndex = idx // 沉浸模式也同步定位到同一视频
+                scrollToGrid(idx, currentTab)
+            } else if (st.end || st.lastError != null) {
+                // 数据已到尽头仍找不到（收藏被取消/数据刷新）→ 放弃恢复
+                pendingRestoreDbId = null
+                pendingRestoreTab = -1
+            }
+        } else if (pendingRestorePos >= 0) {
+            // 位置恢复：等条目数够或数据到尽头，避免首屏不足时提前钳位
+            if (st.items.size > pendingRestorePos || st.end || st.lastError != null) {
+                val pos = pendingRestorePos
+                pendingRestorePos = -1
+                pendingRestoreTab = -1
+                scrollToGrid(pos, currentTab)
+            }
+        }
     }
 
     override fun onDestroy() {

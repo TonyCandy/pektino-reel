@@ -28,6 +28,14 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         var items: List<VideoEntry> = emptyList()
         var startIndex: Int = 0
+
+        /**
+         * 退出播放时正在观看的条目。翻页/进入时持续更新；MainActivity.onResume
+         * 读取一次后清空（生命周期上 onResume 先于本 Activity.onDestroy，退出前必已写好）。
+         * 仅用于会话内交接，进程死亡随静态字段丢失（MainActivity 用 savedInstanceState 兑底）。
+         */
+        @Volatile
+        var lastEntry: VideoEntry? = null
     }
 
     private lateinit var binding: ActivityPlayerBinding
@@ -92,6 +100,7 @@ class PlayerActivity : AppCompatActivity() {
                 if (!pageSettled) return
                 if (position < 0 || position >= items.size) return
                 currentIndex = position
+                lastEntry = items.getOrNull(position)
                 adapter.setActive(position)
                 attachCurrentHolder(position)
                 playIfChanged(position)
@@ -100,6 +109,7 @@ class PlayerActivity : AppCompatActivity() {
         })
         binding.pager.post {
             binding.pager.setCurrentItem(startIndex, false)
+            lastEntry = items.getOrNull(startIndex)
             pageSettled = true
             adapter.setActive(startIndex)
             attachCurrentHolder(startIndex)
