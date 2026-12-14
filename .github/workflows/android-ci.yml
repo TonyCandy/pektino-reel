@@ -28,8 +28,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # 注：ubuntu-latest 已预装 Android SDK（licenses 已接受），AGP 自动补齐缺失平台。
+      # 不再使用 android-actions/setup-android@v3 —— 其对预装 cmdline-tools 16.0
+      # 强制安装已废弃的 'tools' 包，导致必然失败（Failed to find package 'tools'）。
 
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v4
