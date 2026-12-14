@@ -65,7 +65,13 @@ object SiteApi {
                     if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
                     val html = resp.body?.string() ?: throw IOException("空响应")
                     val items = parse(html)
-                    if (items.isEmpty()) throw IOException("页面数据解析为空")
+                    if (items.isEmpty()) {
+                        // HTTP 正常但解析 0 条：重试同样 URL 无意义，直接给出改版自诊断
+                        throw IOException(
+                            "页面数据解析为空：站点结构可能已改版，请到 " +
+                                "github.com/TonyCandy/pektino-reel 检查 App 更新"
+                        )
+                    }
                     return items
                 }
             } catch (e: Exception) {
@@ -150,11 +156,20 @@ object SiteApi {
         }
     }
 
-    private val freshCache = HashMap<Int, String>()
+    /** 新鲜直链缓存：dbId -> (解析时间, 链接)。超过 FRESH_TTL_MS 视为过期重新解析 */
+    private const val FRESH_TTL_MS = 30L * 60 * 1000
+    private val freshCache = HashMap<Int, Pair<Long, String>>()
 
-    /** 查询已解析的新鲜直链缓存（播放失败换源重试用） */
+    /** 查询已解析的新鲜直链缓存（播放失败换源重试用）；过期条目视为未缓存 */
     @Synchronized
-    fun cachedFreshUrl(dbId: Int): String? = freshCache[dbId]
+    fun cachedFreshUrl(dbId: Int): String? {
+        val hit = freshCache[dbId] ?: return null
+        return if (System.currentTimeMillis() - hit.first < FRESH_TTL_MS) hit.second
+        else {
+            freshCache.remove(dbId)
+            null
+        }
+    }
 
     /** 清除指定条目的新鲜直链缓存（链接失效 404 时调用，下次重新解析） */
     @Synchronized
@@ -165,7 +180,10 @@ object SiteApi {
     /** 两阶段解析（同油猴脚本）：请求详情页，提取最新 twimg 直链；失败返回 null 走原链接 */
     @Synchronized
     fun resolveFreshUrl(entry: VideoEntry): String? {
-        freshCache[entry.dbId]?.let { return it }
+        freshCache[entry.dbId]?.let { (ts, url) ->
+            if (System.currentTimeMillis() - ts < FRESH_TTL_MS) return url
+            freshCache.remove(entry.dbId) // 过期：穿透重新解析
+        }
         val candidates = buildList {
             if (entry.dbId > 0) add("https://pektino.com/movie/${entry.dbId}")
             if (entry.twimgId.isNotEmpty()) add("https://pektino.com/movie/${entry.twimgId}")
@@ -178,7 +196,7 @@ object SiteApi {
                     val html = resp.body?.string() ?: return@use
                     val found = extractTwimgUrl(html)
                     if (found != null) {
-                        freshCache[entry.dbId] = found
+                        freshCache[entry.dbId] = System.currentTimeMillis() to found
                         return found
                     }
                 }

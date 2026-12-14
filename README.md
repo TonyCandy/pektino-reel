@@ -11,6 +11,7 @@
 - 🎛️ **播放控制**：倍速 0.5x~3.0x、横竖屏切换、静音、进度条、收藏、下载到 `Download/pektino`
 - 👆 **手势**：左右滑直接 seek（实时预览目标时间，松手生效）、单击呼出控制条、竖滑翻页
 - ↩️ **位置记忆**：退出播放后回到正在观看的视频在瀑布流中的位置；Activity 被系统回收重建后也能恢复页签/形态/滚动位置
+- 🕘 **观看历史 + 离线筛选器**：新增历史页签，默认只列"已缓存足够、断网可播"的条目，可切换全部历史 / 仅联网可播；每条标注已缓存大小（gridAdapter 徽标）
 - 💾 **智能缓存**：SimpleCache 1024MB LRU + 以视频 ID 为稳定缓存键（URL 变体共用一份缓存）
 - 🌐 **线路设置**：内置中转前缀重写 / HTTP / SOCKS 代理兜底
 
@@ -104,6 +105,7 @@ gradle.bat assembleDebug --console=plain
 | v3.0 | 缓存键改视频 ID（dbId），URL 变体共用缓存；404 自动清坏缓存换源 |
 | v3.5 | 正式版：确认缓存机制全程正常（v3.1~v3.4 为诊断版本），恢复激进预载，移除诊断代码，保留单层 CacheDataSource 结构 |
 | v3.6 | **退出播放回到正在观看的视频**：PlayerActivity 翻页时持续记录 lastEntry，MainActivity.onResume 按 dbId 定位并 scrollToPositionWithOffset 恢复（找不到时才回顶）；补齐 savedInstanceState 保存/恢复（页签/形态/滚动位置），修 Activity 被系统回收重建后回顶的问题 |
+| v3.7 | **观看历史 + 离线筛选器**（用户需求）：新增 HistoryStore（filesDir/history.json，播放即记录，上限 200 条）+ 历史页签，与 SimpleCache 实时求交集：默认「筛选：离线」只列缓存字节数 ≥ 时长×100KB/s 的条目（断网可播），可切「筛选：全部」「筛选：联网」；历史条目徽标显示已缓存大小或"未缓存·需联网"。同批：① freshCache 加 30min TTL（过期重新解析，修遗留清单）；② PlayerActivity 进程死亡兑底（savedInstanceState 恢复播放列表/位置）；③ 解析器夹具测试（真实 SSR 快照 5 用例，JVM 单测需 `testImplementation("org.json:json:20240303")` 替换 android.jar 桩——否则 parse() 静默返回空，测试全假失败）；④ 零结果自诊断文案（解析为空提示站点改版+仓库地址）；⑤ R8 收缩（7.47MB→1.83MB）+ 正式签名（keystore.properties 可选注入，无则回退 debug）；⑥ GitHub Actions CI（JVM17+SDK 自动构建，tag 触发 Release 发布） |
 
 ## 参考项目
 

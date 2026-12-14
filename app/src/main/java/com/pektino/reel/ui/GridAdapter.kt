@@ -12,7 +12,8 @@ import com.pektino.reel.databinding.ItemGridBinding
 /** 瀑布流海报墙适配器（StaggeredGridLayoutManager 2 列） */
 class GridAdapter(
     private val onClick: (VideoEntry, Int) -> Unit,
-    private val onFav: (VideoEntry, Int) -> Unit
+    private val onFav: (VideoEntry, Int) -> Unit,
+    private val badge: ((VideoEntry, Int) -> String?)? = null
 ) : RecyclerView.Adapter<GridAdapter.Holder>() {
 
     private val data = ArrayList<VideoEntry>()
@@ -51,7 +52,7 @@ class GridAdapter(
         }
         b.durationText.text = item.durationText
         b.accountText.text = item.account
-        b.favCountText.text = "${item.favorites} 收藏"
+        b.favCountText.text = badge?.invoke(item, position) ?: "${item.favorites} 收藏"
         val faved = FavoriteStore.isFav(item.dbId)
         b.heartText.setTextColor(if (faved) Color.parseColor("#FF4D6D") else Color.WHITE)
         b.heartText.text = if (faved) "♥" else "♡"

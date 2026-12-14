@@ -15,3 +15,8 @@ local.properties
 # APKs are published as GitHub Release assets, not tracked in git
 *.apk
 *.aab
+
+# 签名密钥与密码，绝不入仓库
+keystore.properties
+*.keystore
+*.jks

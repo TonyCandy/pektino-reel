@@ -15,6 +15,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.pektino.reel.data.DownloadRecord
 import com.pektino.reel.data.DownloadStore
 import com.pektino.reel.data.FavoriteStore
+import com.pektino.reel.data.HistoryStore
 import com.pektino.reel.data.ProxySettings
 import com.pektino.reel.data.SiteApi
 import com.pektino.reel.data.VideoEntry
@@ -33,6 +34,12 @@ class MainActivity : AppCompatActivity() {
         const val KEY_CLEAR_ON_EXIT = "clear_on_exit"
         const val FAV_TAB = 4
         const val DL_TAB = 5
+        const val HIS_TAB = 6
+
+        // 历史页筛选：0=仅离线可播（默认） 1=全部历史 2=仅联网可播
+        const val HIS_FILTER_OFFLINE = 0
+        const val HIS_FILTER_ALL = 1
+        const val HIS_FILTER_ONLINE = 2
 
         // savedInstanceState 恢复键：Activity 被系统回收重建后回到原页签/原位置
         private const val KEY_STATE_TAB = "restore_tab"
@@ -71,6 +78,14 @@ class MainActivity : AppCompatActivity() {
     private var pendingRestoreDbId: Int? = null
     private var pendingRestorePos: Int = -1
     private var pendingRestoreTab: Int = -1
+
+    // ── 历史页签（v3.7）──
+    private var historyFilter = HIS_FILTER_OFFLINE
+    private lateinit var filterChip: TextView
+    /** dbId -> 已缓存字节数（进入历史页签时快照） */
+    private var historyBytes: Map<Int, Long> = emptyMap()
+    /** 估算"基本完整缓存、可离线播放"的条目 */
+    private var historyOffline: Set<Int> = emptySet()
 
     private fun playIfChanged(position: Int, items: List<VideoEntry>) {
         val entry = items.getOrNull(position) ?: return
@@ -111,7 +126,7 @@ class MainActivity : AppCompatActivity() {
         // 进程被杀后按保存的首可见位置近似恢复）
         if (savedInstanceState != null) {
             currentTab = savedInstanceState.getInt(KEY_STATE_TAB, 0)
-                .coerceIn(0, SiteApi.TABS.size - 1)
+                .coerceIn(0, HIS_TAB)
             mode = Mode.entries.getOrElse(savedInstanceState.getInt(KEY_STATE_MODE, 0)) { Mode.GRID }
             pendingRestorePos = savedInstanceState.getInt(KEY_STATE_GRID_POS, -1)
             if (pendingRestorePos >= 0) pendingRestoreTab = currentTab
@@ -119,13 +134,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         FavoriteStore.init(this)
+        HistoryStore.init(this)
         DownloadStore.init(this)
         PlayerPool.init(applicationContext)
 
         setupTopBar()
         setupTabs()
 
-        gridAdapter = GridAdapter(::onGridClick, ::onGridFav)
+        gridAdapter = GridAdapter(::onGridClick, ::onGridFav, badge = { e, _ -> historyBadge(e) })
         binding.gridRecycler.layoutManager =
             StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
         binding.gridRecycler.adapter = gridAdapter
@@ -222,7 +238,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTabs() {
-        val titles = SiteApi.TABS.map { it.title } + "收藏" + "下载"
+        val titles = SiteApi.TABS.map { it.title } + "收藏" + "下载" + "历史"
         titles.forEachIndexed { idx, title ->
             val tv = TextView(this)
             tv.text = title
@@ -239,13 +255,41 @@ class MainActivity : AppCompatActivity() {
                     currentTab = idx
                     if (idx == FAV_TAB) refreshFavTab()
                     if (idx == DL_TAB) refreshDownloadTab()
+                    if (idx == HIS_TAB) refreshHistoryTab()
                     renderTab(idx)
                 }
             }
             binding.tabBar.addView(tv)
             tabViews.add(tv)
         }
+        // 历史筛选器：离线(默认) → 全部 → 仅联网 循环
+        filterChip = TextView(this)
+        filterChip.text = "筛选:离线"
+        filterChip.setPadding(16, 8, 16, 8)
+        filterChip.textSize = 14f
+        filterChip.setTextColor(0xFF81C784.toInt())
+        filterChip.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { marginStart = (6 * resources.displayMetrics.density).toInt() }
+        filterChip.setOnClickListener { cycleHistoryFilter() }
+        binding.tabBar.addView(filterChip)
         highlightTab()
+    }
+
+    private fun cycleHistoryFilter() {
+        historyFilter = (historyFilter + 1) % 3
+        updateFilterChip()
+        refreshHistoryTab()
+        if (currentTab == HIS_TAB) renderTab(HIS_TAB)
+    }
+
+    private fun updateFilterChip() {
+        filterChip.text = when (historyFilter) {
+            HIS_FILTER_OFFLINE -> "筛选:离线"
+            HIS_FILTER_ALL -> "筛选:全部"
+            else -> "筛选:联网"
+        }
     }
 
     private fun highlightTab() {
@@ -265,9 +309,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadTab(idx: Int) {
         val st = tabStates[idx]
-        // 下载页签：纯本地数据，不发起网络请求
+        // 下载/历史页签：纯本地数据，不发起网络请求
         if (idx == DL_TAB) {
             st.end = true
+            renderTab(idx)
+            return
+        }
+        if (idx == HIS_TAB) {
+            refreshHistoryTab()
             renderTab(idx)
             return
         }
@@ -394,13 +443,20 @@ class MainActivity : AppCompatActivity() {
         binding.emptyView.text = when {
             st.lastError != null -> "加载失败：${st.lastError}\n\n点击重试"
             idx == FAV_TAB -> "还没有收藏，点视频右上的心形即可收藏"
+            idx == HIS_TAB && historyFilter == HIS_FILTER_OFFLINE ->
+                "没有可离线播放的历史\n\n完整看过的视频（已缓存足够）才支持离线\n点击切换到「全部历史」"
+            idx == HIS_TAB && historyFilter == HIS_FILTER_ONLINE -> "没有「仅联网可播」的历史"
+            idx == HIS_TAB -> "还没有观看历史，去播放视频吧"
             else -> "暂无内容"
         }
         binding.emptyView.setOnClickListener {
-            if (showEmpty && st.lastError != null) {
-                st.lastError = null
-                if (idx != FAV_TAB) st.end = false
-                loadTab(idx)
+            when {
+                showEmpty && idx == HIS_TAB && historyFilter == HIS_FILTER_OFFLINE -> cycleHistoryFilter()
+                showEmpty && st.lastError != null -> {
+                    st.lastError = null
+                    if (idx != FAV_TAB && idx != HIS_TAB) st.end = false
+                    loadTab(idx)
+                }
             }
         }
     }
@@ -433,6 +489,57 @@ class MainActivity : AppCompatActivity() {
         if (currentTab == DL_TAB) {
             binding.emptyView.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
         }
+    }
+
+    /**
+     * 历史页签数据同步：HistoryStore 记录 ∩ 当前 SimpleCache 实际内容。
+     * 筛选语义：
+     *  - 离线（默认）：缓存字节数 ≥ 时长×100KB/s 下限估算的"基本完整缓存"，断网可播；
+     *  - 全部：所有播放过的历史；
+     *  - 联网：缓存不足以离线播放的条目（含完全未缓存与部分缓存），播放时需要网络。
+     */
+    private fun refreshHistoryTab() {
+        val st = tabStates[HIS_TAB]
+        val bytes = LinkedHashMap<Int, Long>()
+        val offline = HashSet<Int>()
+        val keys = runCatching { PlayerPool.cachedKeys() }.getOrDefault(emptySet())
+        val hist = HistoryStore.all()
+        for (e in hist) {
+            val key = "v${e.dbId}"
+            if (key !in keys) continue
+            val b = runCatching { PlayerPool.cachedBytes(e.dbId) }.getOrDefault(0L)
+            if (b <= 0) continue
+            bytes[e.dbId] = b
+            // 经验下限：成片码率很少低于 100Kbps，达到 时长×100KB/s 即视为基本完整、可离线
+            if (e.durationSec > 0 && b >= e.durationSec * 100_000L) offline.add(e.dbId)
+        }
+        historyBytes = bytes
+        historyOffline = offline
+        val shown = when (historyFilter) {
+            HIS_FILTER_OFFLINE -> hist.filter { it.dbId in offline }
+            HIS_FILTER_ONLINE -> hist.filter { it.dbId !in offline }
+            else -> hist
+        }
+        st.items.clear()
+        st.items.addAll(shown)
+        st.page = 0
+        st.end = true
+        st.loading = false
+        st.lastError = null
+        reelAdapters[HIS_TAB]?.replace(st.items)
+        updateFilterChip()
+    }
+
+    private fun historyBadge(e: VideoEntry): String? {
+        if (currentTab != HIS_TAB) return null
+        val b = historyBytes[e.dbId]
+        return if (b == null) "未缓存 · 需联网" else "${formatBytes(b)} 已缓存"
+    }
+
+    private fun formatBytes(b: Long): String = when {
+        b >= 1L shl 20 -> String.format(java.util.Locale.US, "%.1fMB", b / 1048576f)
+        b >= 1024 -> "${b / 1024}KB"
+        else -> "${b}B"
     }
 
     private fun onPlayDownload(r: DownloadRecord) {

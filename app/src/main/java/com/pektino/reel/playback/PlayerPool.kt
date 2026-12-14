@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl
 import androidx.media3.ui.PlayerView
+import com.pektino.reel.data.HistoryStore
 import com.pektino.reel.data.ProxySettings
 import com.pektino.reel.data.SiteApi
 import com.pektino.reel.data.VideoEntry
@@ -236,6 +237,8 @@ object PlayerPool {
     fun playAt(entry: VideoEntry) {
         lastEntry = entry
         retriedWithFresh = false
+        // 观看历史：播放即记录（去重前插，落盘在 HistoryStore 内部静默完成）
+        HistoryStore.record(entry)
         mainHandler.post { playAtInternal(entry, null) }
         thread(name = "fresh-url") {
             val fresh = try {
@@ -337,4 +340,19 @@ object PlayerPool {
         )
         rebuildPlayer()
     }
+
+    // ── 历史页缓存自省（v3.7）─────────────────────────────────
+
+    /** 缓存中实际存在的资源键集合（"v(dbId)"；缓存不可用时返回空集） */
+    fun cachedKeys(): Set<String> = runCatching {
+        cache?.keys ?: emptySet()
+    }.getOrDefault(emptySet())
+
+    /** 某条目已缓存的字节数（缓存键 "v(dbId)"；未缓存或缓存不可用返回 0） */
+    fun cachedBytes(dbId: Int): Long = runCatching {
+        if (dbId <= 0) return@runCatching 0L
+        val c = cache ?: return@runCatching 0L
+        // Media3 Cache#getCachedBytes(key, pos, len) 直接返回该范围内已缓存字节数
+        c.getCachedBytes("v$dbId", 0L, Long.MAX_VALUE)
+    }.getOrDefault(0L)
 }

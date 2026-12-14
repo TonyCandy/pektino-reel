@@ -36,6 +36,10 @@ class PlayerActivity : AppCompatActivity() {
          */
         @Volatile
         var lastEntry: VideoEntry? = null
+
+        // 进程死亡兑底的 savedInstanceState 键
+        private const val KEY_STATE_ITEMS = "restore_items"
+        private const val KEY_STATE_INDEX = "restore_index"
     }
 
     private lateinit var binding: ActivityPlayerBinding
@@ -69,6 +73,36 @@ class PlayerActivity : AppCompatActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // 进程死亡兑底：静态字段随进程清空（items 为空）时，从实例状态恢复
+        // 播放列表与当前页，避免回收重建后黑屏空播放器
+        if (items.isEmpty()) {
+            savedInstanceState?.getString(KEY_STATE_ITEMS)?.let { json ->
+                runCatching {
+                    val arr = org.json.JSONArray(json)
+                    val list = ArrayList<VideoEntry>()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        list.add(
+                            VideoEntry(
+                                dbId = o.optInt("dbId"),
+                                url = o.optString("url"),
+                                thumb = o.optString("thumb"),
+                                durationSec = o.optInt("durationSec"),
+                                tweetUrl = o.optString("tweetUrl"),
+                                account = o.optString("account"),
+                                favorites = o.optInt("favorites")
+                            )
+                        )
+                    }
+                    if (list.isNotEmpty()) {
+                        items = list
+                        startIndex = savedInstanceState.getInt(KEY_STATE_INDEX, 0)
+                            .coerceIn(0, list.size - 1)
+                    }
+                }
+            }
+        }
 
         // 竖屏：顶栏让位状态栏；横屏：系统栏已隐藏，无需让位
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
@@ -239,6 +273,26 @@ class PlayerActivity : AppCompatActivity() {
         }
         // 立即重派发 insets：旋转后顶栏 padding 按当前朝向马上刷新，不等系统事件
         androidx.core.view.ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // 进程死亡兑底：把列表与当前位置写入实例状态（生命周期回调必在后台前触发）
+        val arr = org.json.JSONArray()
+        for (e in items) {
+            arr.put(
+                org.json.JSONObject()
+                    .put("dbId", e.dbId)
+                    .put("url", e.url)
+                    .put("thumb", e.thumb)
+                    .put("durationSec", e.durationSec)
+                    .put("tweetUrl", e.tweetUrl)
+                    .put("account", e.account)
+                    .put("favorites", e.favorites)
+            )
+        }
+        outState.putString(KEY_STATE_ITEMS, arr.toString())
+        outState.putInt(KEY_STATE_INDEX, currentIndex)
     }
 
     override fun onDestroy() {

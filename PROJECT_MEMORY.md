@@ -389,11 +389,11 @@ fun bind() {
 # 0. 先在工作区改好 app/build.gradle.kts 的 versionCode / versionName，再同步
 
 $env:JAVA_HOME = "C:\Users\Administrator\.cache\jdk17\jdk-17.0.21.1+2"
-$src = "e:\AI\AI编程-网站转APK"
+$src = "E:\AI\pektino-reel-work\pektino-reel"
 $dst = "C:\Users\Administrator\.cache\pektino-build"
 
-# 1. 镜像同步工作区 → ASCII 构建目录（/MIR = 源有则复制、源无则删，保持一致）
-robocopy $src $dst /MIR /NFL /NDL /NJH /NJS
+# 1. 增量同步工作区 → ASCII 构建目录（/E 不删 dst 独有文件，保留 .gradle/build 缓存）
+robocopy $src $dst /E /NFL /NDL /NJH /NJS /XD .git .gradle build
 # robocopy 退出码 0~7 都算成功（1=有文件复制，3=复制+删除均发生）；≥8 才是真错误
 if ($LASTEXITCODE -le 7) { "SYNC OK" } else { "SYNC FAILED: $LASTEXITCODE" }
 
@@ -409,11 +409,11 @@ Copy-Item "$dst\app\build\outputs\apk\debug\app-debug.apk" "$src\pektino-reel-v2
 编译期注意：
 - 沙箱环境下 Kotlin compile daemon 常会报 `AccessDeniedException: kotlin-daemon-client-tsmarker*.tmp` / `Could not connect to Kotlin compile daemon`——这是沙箱限制，**Gradle 会自动回退进程内编译**，只要最终输出含 `BUILD SUCCESSFUL` 即为成功（v2.9 实测 56s 通过）。
 - 产物是 `app-debug.apk`（debug 签名，可直接 `adb install` 安装），不是 `app-arm64-v8a-debug.apk`；`abiFilters` 只影响打包的 so，不改变产物文件名。
-- 不要用 `assembleRelease`：release 默认未签名，产出 `app-release-unsigned.apk` 无法安装。
+- v3.7 起 `assembleRelease` 可用：R8 收缩（7.47MB→1.83MB）；签名规则 = 根目录 `keystore.properties`（storeFile/storePassword/keyAlias/keyPassword，**路径必须用正斜杠**）存在则正式签名，否则回退 debug 签名（可覆盖安装旧版）。正式 keystore 在 `E:\AI\pektino-reel-work\signing\pektino-release.keystore`（仓库外备份，密钥不入仓库）；注意 debug↔release 签名互不覆盖安装，切换需卸载重装（本地收藏/历史清空）
 
 环境位置：
 - JDK17（Temurin）：`C:\Users\Administrator\.cache\jdk17\jdk-17.0.21.1+2`
-- Gradle 8.13：`C:\Users\Administrator\.trae-cn\tools\gradle\latest\bin\gradle.bat`（**没有 gradlew wrapper**，直接用这个）
+- Gradle 8.13：`C:\Users\Administrator\.trae-cn\tools\gradle\latest\bin\gradle.bat`；**v3.7 起仓库自带 gradlew wrapper**（8.13），本地/CI 均可用 `./gradlew`
 - AndroidSDK：`C:\AndroidSDK`（platforms 21/30/37.0，licenses 已接受）
 - 镜像构建目录：`C:\Users\Administrator\.cache\pektino-build`（settings/build/gradle.properties 与工作区一致，`.gradle`/build 缓存保留，增量编译快）
 
@@ -440,11 +440,11 @@ Copy-Item "$dst\app\build\outputs\apk\debug\app-debug.apk" "$src\pektino-reel-v2
 | v3.3 | ★**双层 CacheDataSource 修复（缓存不增长根因）**：源码实证 `DefaultPreloadManager.Builder` 同时 setCache + setDataSourceFactory(自带cache的factory) 时，其内部 `DefaultMediaSourceFactorySupplier.get()` 会再包一层 CacheDataSource 并 **`setCacheWriteDataSinkFactory(null)` 硬编码禁写**；播放部分命中时外层读命中 span 持锁，内层（我们的、写使能）`startReadWriteNonBlocking` 返回 null → 走 `openNextSource` 的 "data is locked → bypass" 分支 → **纯读网络不写缓存**（cds.java openNextSource L710-735 实证）→ 长视频"已缓存 35MB 恒定、观看网速几 MB/s 但缓存不增长"。修复：builder 只 setDataSourceFactory(我们的 CacheDataSource.Factory)，**删除 builder.setCache(cache)**——单层缓存（读+写），预载写入走 PreloadMediaSource 加载路径（不再用 PreCacheHelper，功能等价）。新增 Cache.Listener（onSpanAdded 累计）监听本次播放真实写入量，播完 Toast 显示「缓存共 Y，本次新增 Z」。编译坑：Cache.Listener 第三方法是 **onSpanTouched(cache, oldSpan, newSpan)**，不是 onSpanUpdated |
 | v3.4 | **实验版（v3.3 无效后）**：用户实测 v3.3 长视频仍"开播已缓存 35MB、播完新增 0"→ 双层理论被推翻，写入完全未发生。SimpleCache 源码实证锁语义：`startReadWriteNonBlocking` 中读命中 span **不持锁**（touchSpan），仅 lockRange 失败（range 被并发锁）才返回 null → bypass 不写。最大嫌疑：**预载加载器**（PreloadMediaSource 预载完成后 MediaPeriod 保留、lockRange 持续到移交/取消，与播放器并发锁同一 key）。v3.4 改动：①PRELOAD_FORWARD_COUNT 10→0（彻底关预载，排除锁源）；②OkHttp EventListener 按 URL 前缀统计"当前播放视频"真实网络字节；③播完 Toast 增加网络读取量对比「缓存共 Y，新增 Z，网络读取 W」。判读：关预载后新增>0 → 锁源=预载（需设计共存：预载完成即释放/预载仅限未播放条目）；仍新增=0 且 网络读取>0 → 锁源另有其人（下一步日志落盘 /sdcard/Android/data/*/files 抓 upstream Range 序列）。注意：诊断期间下滑不再秒开（预载关闭） |
 | v3.5 | ★**真相大白 + 正式版**：v3.4 用户实测长视频「缓存 35MB（与其电脑下载的全文件大小一致）、新增 0、网络读取 0、网速安静」→ **缓存机制自 v3.0（dbId 键）起一直完全正常**！历史上误导观测的来源：①"网速几 MB/s + 缓存增长"= v2.9 激进预载（10条×10s）的后台流量；②"新增 0"= 全命中时的正确结果；③"进度条逐步显现"= ExoPlayer **内存缓冲**从磁盘缓存按需填充（领先播放位置约 50s），与磁盘缓存命中与否无关。缓存语义（已向用户讲清）：按字节区间存储，"看到哪缓存到哪"；跳看则跳过区间未缓存，下次播放"本地有的读缓存、没有的现场下载并补写"。v3.5 = 恢复 PRELOAD_FORWARD_COUNT=10（用户确认选 C）+ 移除全部诊断代码（Toast/Cache.Listener/OkHttp EventListener/upstream Range 日志/watch* 字段），保留 v3.3 的单层 CacheDataSource 结构（builder 只 setDataSourceFactory）与 v3.0 的 dbId 缓存键。结论性教训：排查缓存问题先区分"内存缓冲进度条"与"磁盘缓存"，以及预载流量与播放流量的观测混淆 |
+| v3.7 | **观看历史 + 离线筛选器**（用户需求）：HistoryStore（filesDir/history.json，playAt 挂钩记录，上限 200）+ 历史页签与 SimpleCache 实时交集；筛选器三态：离线（默认，缓存字节 ≥ 时长×100KB/s 估算可断网播）/ 全部 / 仅联网，tabBar 筛选 chip 循环切换，条目徽标显示已缓存大小或"未缓存·需联网"。同批：freshCache 30min TTL；PlayerActivity 进程死亡兑底；解析器夹具测试（真实 SSR 快照 5 用例）；零结果自诊断文案；R8 收缩（7.47→1.83MB）+ 可选正式签名 + GitHub Actions CI（tag 触发 Release） |
 | v3.6 | **退出播放回到正在观看的视频**（用户需求）：此前退出全屏播放后瀑布流仍停在当初点击的位置，若播放中已竖滑到别的视频、或 MainActivity 被系统回收重建（播放时内存压力大很常见），回来就"不在原处"甚至直接回顶。实现：① PlayerActivity 新增静态 `lastEntry`，翻页时持续记录正在观看的条目（利用生命周期顺序 MainActivity.onResume 先于 PlayerActivity.onDestroy，退出前必已写好）；② MainActivity.onResume 读取 lastEntry 后立即清空，按 dbId 在当前页签 items 中定位，找到则 `scrollToPositionWithOffset` 精确恢复（同时同步 reelIndex，沉浸模式也定位到同一视频）；数据未到位时由 renderTab 兜底重试，数据到尽头仍找不到（收藏被取消/刷新）才回顶；③ 补齐 `onSaveInstanceState`/恢复：页签、形态、网格首可见位置、reelIndex，修 Activity 被回收重建后"每日页签 + 顶端"的问题；手动切页签作废未完成的恢复。注意：GRID→REEL→退出链路中 mode 未持久化保存前次值，onResume 只在 GRID 形态恢复滚动位置，沉浸形态位置由 TabState.reelIndex 既有机制保证 |
 
 ## 7. 遗留事项 / 可优化点
 
-- `SiteApi.freshCache` 永不过期：长会话后旧直链可能失效，可在 onPlayerError 404 时清掉对应缓存重新解析
 - 预载秒数固定（前方10条各10s / 上1条3s），未做网速自适应；激进预载对流量和缓存压力更大（1024MB LRU 兜底）
 - 收藏页签（FAV_TAB）数据来自 FavoriteStore，与站点无同步
 - 播放页已实现**左右滑 seek**（见 4.8.2）与单击呼出控制条；尚未实现亮度/音量滑动调节、双击快进
