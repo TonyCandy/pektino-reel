@@ -64,7 +64,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gridAdapter: GridAdapter
     private var reelAdapter: ReelAdapter? = null
     private val reelAdapters = HashMap<Int, ReelAdapter>()
-    private val tabStates = Array(6) { TabState() }
+    private val tabStates = Array(7) { TabState() } // 0-3 榜单，4 收藏，5 下载，6 历史
     private val tabViews = ArrayList<TextView>()
     private lateinit var downloadAdapter: DownloadAdapter
     private var currentTab = 0
@@ -81,7 +81,6 @@ class MainActivity : AppCompatActivity() {
 
     // ── 历史页签（v3.7）──
     private var historyFilter = HIS_FILTER_OFFLINE
-    private lateinit var filterChip: TextView
     /** dbId -> 已缓存字节数（进入历史页签时快照） */
     private var historyBytes: Map<Int, Long> = emptyMap()
     /** 估算"基本完整缓存、可离线播放"的条目 */
@@ -95,10 +94,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun attachCurrentHolder(pos: Int) {
-        val rv = binding.reelPager.getChildAt(0) as? RecyclerView ?: return
-        val vh = rv.findViewHolderForAdapterPosition(pos) as? ReelAdapter.Holder ?: return
+    private fun attachCurrentHolder(pos: Int): Boolean {
+        val rv = binding.reelPager.getChildAt(0) as? RecyclerView ?: return false
+        val vh = rv.findViewHolderForAdapterPosition(pos) as? ReelAdapter.Holder ?: return false
         reelAdapter?.attachIfCurrent(vh, pos)
+        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,6 +140,7 @@ class MainActivity : AppCompatActivity() {
 
         setupTopBar()
         setupTabs()
+        setupHistoryFilterBar()
 
         gridAdapter = GridAdapter(::onGridClick, ::onGridFav, badge = { e, _ -> historyBadge(e) })
         binding.gridRecycler.layoutManager =
@@ -148,6 +149,9 @@ class MainActivity : AppCompatActivity() {
         binding.gridRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0) return
+                // 本地页签（收藏/下载/历史）数据有限、无分页：滚动到底也不触发 loadTab，
+                // 否则历史页每次滑动都会重扫缓存+重建列表+滚回顶部（v3.7.3 修复）
+                if (currentTab >= FAV_TAB) return
                 val lm = rv.layoutManager as? StaggeredGridLayoutManager ?: return
                 val positions = lm.findLastVisibleItemPositions(null)
                 if (positions.any { it >= gridAdapter.itemCount - 4 }) {
@@ -262,33 +266,47 @@ class MainActivity : AppCompatActivity() {
             binding.tabBar.addView(tv)
             tabViews.add(tv)
         }
-        // 历史筛选器：离线(默认) → 全部 → 仅联网 循环
-        filterChip = TextView(this)
-        filterChip.text = "筛选:离线"
-        filterChip.setPadding(16, 8, 16, 8)
-        filterChip.textSize = 14f
-        filterChip.setTextColor(0xFF81C784.toInt())
-        filterChip.layoutParams = android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = (6 * resources.displayMetrics.density).toInt() }
-        filterChip.setOnClickListener { cycleHistoryFilter() }
-        binding.tabBar.addView(filterChip)
         highlightTab()
     }
 
-    private fun cycleHistoryFilter() {
-        historyFilter = (historyFilter + 1) % 3
-        updateFilterChip()
+    /** 历史筛选条：仅历史页签显示，三选项点选（v3.7.1 由顶部页签栏移入历史页内部） */
+    private fun setupHistoryFilterBar() {
+        val options = listOf(
+            HIS_FILTER_OFFLINE to "离线可播",
+            HIS_FILTER_ALL to "全部历史",
+            HIS_FILTER_ONLINE to "仅联网"
+        )
+        for ((f, label) in options) {
+            val tv = TextView(this)
+            tv.text = label
+            tv.tag = f
+            tv.background = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_chip)
+            tv.setPadding(20, 8, 20, 8)
+            tv.textSize = 13f
+            tv.layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() }
+            tv.setOnClickListener { setHistoryFilter(it.tag as Int) }
+            binding.filterBar.addView(tv)
+        }
+        updateFilterSelection()
+    }
+
+    private fun setHistoryFilter(f: Int) {
+        if (historyFilter == f) return
+        historyFilter = f
+        updateFilterSelection()
         refreshHistoryTab()
         if (currentTab == HIS_TAB) renderTab(HIS_TAB)
     }
 
-    private fun updateFilterChip() {
-        filterChip.text = when (historyFilter) {
-            HIS_FILTER_OFFLINE -> "筛选:离线"
-            HIS_FILTER_ALL -> "筛选:全部"
-            else -> "筛选:联网"
+    private fun updateFilterSelection() {
+        for (i in 0 until binding.filterBar.childCount) {
+            val tv = binding.filterBar.getChildAt(i) as TextView
+            val active = (tv.tag as Int) == historyFilter
+            tv.setTextColor(if (active) 0xFFFF4D6D.toInt() else 0xCCFFFFFF.toInt())
+            tv.paint.isFakeBoldText = active
         }
     }
 
@@ -369,12 +387,42 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderTab(idx: Int, keepPosition: Boolean = false) {
+        try {
+            renderTabInternal(idx, keepPosition)
+        } catch (e: Exception) {
+            // 渲染异常自愈：绝不允许留下半渲染残局（gridRecycler 还在 GONE 的纯黑态）。
+            // 强制恢复到当前页签的一致网格状态；有内容则直接重铺 adapter。
+            if (idx == currentTab) {
+                runCatching {
+                    binding.filterScroll.visibility =
+                        if (idx == HIS_TAB) View.VISIBLE else View.GONE
+                    binding.downloadRecycler.visibility = View.GONE
+                    binding.gridRecycler.visibility = View.VISIBLE
+                    binding.reelPager.visibility = View.GONE
+                    binding.loadingView.visibility = View.GONE
+                    val items = tabStates[idx].items
+                    gridAdapter.replace(items)
+                    if (items.isEmpty()) {
+                        binding.emptyView.visibility = View.VISIBLE
+                        binding.emptyView.text = "加载失败：${e.message ?: e.javaClass.simpleName}\n\n点击重试"
+                        binding.emptyView.setOnClickListener { loadTab(idx) }
+                    } else {
+                        binding.emptyView.visibility = View.GONE
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderTabInternal(idx: Int, keepPosition: Boolean) {
         // 非当前页签：只静默刷新缓存 adapter，绝不改动当前界面
         if (idx != currentTab) {
             reelAdapters[idx]?.replace(tabStates[idx].items)
             return
         }
         highlightTab()
+        // 历史筛选条：仅历史页签显示
+        binding.filterScroll.visibility = if (idx == HIS_TAB) View.VISIBLE else View.GONE
         val st = tabStates[idx]
 
         // 下载页签：只显示本地记录列表
@@ -424,7 +472,14 @@ class MainActivity : AppCompatActivity() {
                 if (binding.reelPager.currentItem != start) {
                     binding.reelPager.setCurrentItem(start, false)
                 }
-                attachCurrentHolder(start)
+                // ViewHolder 可能尚未完成布局（快速切页签返回）：补挂一拍，
+                // 避免暂停态视频面黑帧挂整屏
+                if (!attachCurrentHolder(start)) {
+                    binding.reelPager.post {
+                        if (currentTab != idx || mode != Mode.REEL) return@post
+                        attachCurrentHolder(start)
+                    }
+                }
                 playIfChanged(start, st.items)
             }
             if (st.items.isEmpty()) loadTab(idx)
@@ -434,7 +489,15 @@ class MainActivity : AppCompatActivity() {
             gridAdapter.replace(st.items)
             // 首屏数据就位后尝试恢复"正在观看的视频"位置（onResume 时数据可能尚未到达）
             tryResolvePendingRestore()
-            if (!keepPosition) binding.gridRecycler.scrollToPosition(0)
+            if (!keepPosition) {
+                // GONE→VISIBLE 同帧 scrollToPosition 在快速切页签下可能落在失效偏移上
+                // （顶部空白区），延迟到布局完成后执行并加页签守卫
+                binding.gridRecycler.post {
+                    if (currentTab == idx && mode == Mode.GRID) {
+                        binding.gridRecycler.scrollToPosition(0)
+                    }
+                }
+            }
             if (st.items.isEmpty() && !st.loading && !st.end) loadTab(idx)
         }
 
@@ -451,7 +514,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.emptyView.setOnClickListener {
             when {
-                showEmpty && idx == HIS_TAB && historyFilter == HIS_FILTER_OFFLINE -> cycleHistoryFilter()
+                showEmpty && idx == HIS_TAB && historyFilter == HIS_FILTER_OFFLINE -> setHistoryFilter(HIS_FILTER_ALL)
                 showEmpty && st.lastError != null -> {
                     st.lastError = null
                     if (idx != FAV_TAB && idx != HIS_TAB) st.end = false
@@ -526,9 +589,19 @@ class MainActivity : AppCompatActivity() {
         st.end = true
         st.loading = false
         st.lastError = null
+        // 内容无变化时跳过 adapter 重建（notifyDataSetChanged 会打断滚动并回顶）。
+        // VideoEntry 是 data class，结构相等即可判定"无新内容"
+        if (shown == lastShownHistory) {
+            updateFilterSelection()
+            return
+        }
+        lastShownHistory = shown.toList()
         reelAdapters[HIS_TAB]?.replace(st.items)
-        updateFilterChip()
+        updateFilterSelection()
     }
+
+    /** 上次历史列表快照：内容不变时避免无谓的 adapter 重建 */
+    private var lastShownHistory: List<VideoEntry> = emptyList()
 
     private fun historyBadge(e: VideoEntry): String? {
         if (currentTab != HIS_TAB) return null

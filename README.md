@@ -106,6 +106,7 @@ gradle.bat assembleDebug --console=plain
 | v3.5 | 正式版：确认缓存机制全程正常（v3.1~v3.4 为诊断版本），恢复激进预载，移除诊断代码，保留单层 CacheDataSource 结构 |
 | v3.6 | **退出播放回到正在观看的视频**：PlayerActivity 翻页时持续记录 lastEntry，MainActivity.onResume 按 dbId 定位并 scrollToPositionWithOffset 恢复（找不到时才回顶）；补齐 savedInstanceState 保存/恢复（页签/形态/滚动位置），修 Activity 被系统回收重建后回顶的问题 |
 | v3.7 | **观看历史 + 离线筛选器**（用户需求）：新增 HistoryStore（filesDir/history.json，播放即记录，上限 200 条）+ 历史页签，与 SimpleCache 实时求交集：默认「筛选：离线」只列缓存字节数 ≥ 时长×100KB/s 的条目（断网可播），可切「筛选：全部」「筛选：联网」；历史条目徽标显示已缓存大小或"未缓存·需联网"。同批：① freshCache 加 30min TTL（过期重新解析，修遗留清单）；② PlayerActivity 进程死亡兑底（savedInstanceState 恢复播放列表/位置）；③ 解析器夹具测试（真实 SSR 快照 5 用例，JVM 单测需 `testImplementation("org.json:json:20240303")` 替换 android.jar 桩——否则 parse() 静默返回空，测试全假失败）；④ 零结果自诊断文案（解析为空提示站点改版+仓库地址）；⑤ R8 收缩（7.47MB→1.83MB）+ 正式签名（keystore.properties 可选注入，无则回退 debug）；⑥ GitHub Actions CI（JVM17+SDK 自动构建，tag 触发 Release 发布） |
+| v3.7.1~v3.7.3 | 稳定性修复：① 历史页点击闪退（页签状态数组少一槽越界）；② 筛选器移入历史页签内部；③ 沉浸模式切页签返回黑帧（ViewHolder 未就绪补挂）；④ 渲染异常自愈（不再出现半渲染纯黑）；⑤ 历史页滚动刷新回顶（本地页签误触发分页钩子，见 v3.7.3） |
 
 ## 参考项目
 

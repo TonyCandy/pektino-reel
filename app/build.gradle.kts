@@ -32,8 +32,8 @@ android {
         applicationId = "com.pektino.reel"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "3.7"
+        versionCode = 20
+        versionName = "3.7.3"
         ndk {
             abiFilters += "arm64-v8a"
         }
