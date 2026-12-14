@@ -40,6 +40,10 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > pektino-release.keystore
           echo "$KEYSTORE_PROPS" > keystore.properties
 
+      # Windows 上创建的仓库可能丢失 gradlew 可执行位，双保险
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --console=plain
 
