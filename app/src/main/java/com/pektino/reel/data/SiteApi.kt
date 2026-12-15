@@ -8,7 +8,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * 站点数据源：直接 HTTP 拉取 SSR 页面，从 Next.js flight 数据中解析 initialItems JSON 数组。
- * 页面路由：每日=/zh-CN，每周=/zh-CN/weekly，每月=/zh-CN/monthly；分页 ?page=N（N>=2）。
+ * 页面路由：每日=/zh-CN，每周=/zh-CN/weekly，每月=/zh-CN/monthly，所有时间=/zh-CN/all，
+ *         宝藏发掘=/zh-CN/treasure，飙升=/zh-CN/trending，随机=/zh-CN/random；
+ *         分页 ?page=N（N>=2）。
  * 请求层：3 次重试 + 退避（解析为空也视为失败重试）。
  */
 object SiteApi {
@@ -19,7 +21,11 @@ object SiteApi {
         Tab("每日", ""),
         Tab("每周", "weekly"),
         Tab("每月", "monthly"),
-        Tab("所有时间", "all")
+        Tab("所有时间", "all"),
+        // v3.8 新增三个站点页签（顺序与源站导航一致）
+        Tab("宝藏发掘", "treasure"),
+        Tab("飙升", "trending"),
+        Tab("随机", "random")
     )
 
     private const val BASE = "https://pektino.com/zh-CN"

@@ -445,6 +445,7 @@ Copy-Item "$dst\app\build\outputs\apk\debug\app-debug.apk" "$src\pektino-reel-v2
 | v3.7.1 | **历史页闪退修复**：tabStates 只开了 6 槽（0-3 榜单/4 收藏/5 下载），HIS_TAB=6 点击即数组越界 → Array(7)；筛选器从顶部页签栏移入历史页内部（用户要求：筛选是历史里的功能） |
 | v3.7.2 | **页签切换黑屏修复**：① 沉浸模式切页签返回时 attachCurrentHolder 可能因 ViewHolder 未完成布局取不到 → 黑帧挂屏；改返回 Boolean + post 补挂一拍再 playIfChanged；② renderTab 异常自愈包装：任何渲染异常强制恢复一致网格状态（有内容重铺/无内容可点错误提示），绝不允许半渲染纯黑残局；③ scrollToPosition(0) 延迟到布局完成后执行并加页签守卫（GONE→VISIBLE 同帧滚动竞态） |
 | v3.7.3 | **历史页滚动刷新回顶修复**（用户报告"隔几秒刷一下、滑动几下回顶"）：根因=瀑布流"距底 4 条加载下一页"钩子对本地页签也生效，历史 loadTab 分支绕过 end 守卫 → 每次滚动到底都重扫缓存+重建列表+scrollToPosition(0)；修复=onScrolled 对 currentTab >= FAV_TAB 直接 return + refreshHistoryTab 内容无变化（VideoEntry 结构相等）跳过 adapter 重建 |
+| v3.8 | **站点新增三页签全移植**（用户需求）：源站导航新增 宝藏发掘(/zh-CN/treasure)、飙升(/zh-CN/trending)、随机(/zh-CN/random)，App 页签栏同步增加，顺序与源站一致（…所有时间 → 宝藏发掘 → 飙升 → 随机 → 收藏/下载/历史）。改动极小：SiteApi.TABS 追加 3 个 Tab（新页 initialItems 结构与既有解析器完全兼容，分页同样 ?page=N，实测 2/3 页均 200）；MainActivity 页签常量 FAV_TAB=7/DL_TAB=8/HIS_TAB=9、tabStates Array(10)，其余逻辑（预取/分页/沉浸模式）全走 TABS 泛化零改动；versionCode 21 / versionName 3.8.0 |
 
 ## 7. 遗留事项 / 可优化点
 

@@ -32,9 +32,9 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val PREFS = "settings"
         const val KEY_CLEAR_ON_EXIT = "clear_on_exit"
-        const val FAV_TAB = 4
-        const val DL_TAB = 5
-        const val HIS_TAB = 6
+        const val FAV_TAB = 7
+        const val DL_TAB = 8
+        const val HIS_TAB = 9
 
         // 历史页筛选：0=仅离线可播（默认） 1=全部历史 2=仅联网可播
         const val HIS_FILTER_OFFLINE = 0
@@ -64,7 +64,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gridAdapter: GridAdapter
     private var reelAdapter: ReelAdapter? = null
     private val reelAdapters = HashMap<Int, ReelAdapter>()
-    private val tabStates = Array(7) { TabState() } // 0-3 榜单，4 收藏，5 下载，6 历史
+    private val tabStates = Array(10) { TabState() } // 0-6 榜单（含 v3.8 宝藏发掘/飙升/随机），7 收藏，8 下载，9 历史
     private val tabViews = ArrayList<TextView>()
     private lateinit var downloadAdapter: DownloadAdapter
     private var currentTab = 0
