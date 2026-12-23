@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "id": "com.fljpark.reel",
+  "name": "福利姬Park X视频",
+  "version": "1.0.2",
+  "apiVersion": "1",
+  "description": "flj-park.com 的 X/Twitter 视频聚合：热门/最新两个榜单标签页、按地区（华北/华东/海外等）浏览、关键词搜索。卡片封面取自推文缩略图，单集视频直连 video.twimg.com 的 MP4 播放。",
+  "author": "SCNet",
+  "runtime": {
+    "kind": "quickjs",
+    "entry": "source.js"
+  },
+  "network": {
+    "origins": [
+      "https://flj-park.com"
+    ],
+    "mediaOrigins": [
+      "https://*.twimg.com"
+    ]
+  },
+  "media": {
+    "coverAspect": "auto"
+  },
+  "capabilities": {
+    "home": true,
+    "search": true,
+    "posts": false,
+    "account": false,
+    "lines": false,
+    "catalog": {
+      "categories": true,
+      "tags": false,
+      "rankings": false,
+      "authors": false
+    },
+    "detail": {
+      "episodes": true,
+      "related": true,
+      "comments": false
+    },
+    "playback": {
+      "hls": false,
+      "mp4": true,
+      "subtitles": false
+    }
+  },
+  "catalog": {
+    "sorts": [
+      {
+        "key": "hot",
+        "name": "最热",
+        "default": true
+      },
+      {
+        "key": "new",
+        "name": "最新"
+      }
+    ],
+    "channels": [
+      {
+        "id": "hot",
+        "label": "热门"
+      },
+      {
+        "id": "new",
+        "label": "最新"
+      },
+      {
+        "id": "all",
+        "label": "全部",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "华北",
+        "label": "华北",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "东北",
+        "label": "东北",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "华东",
+        "label": "华东",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "华中",
+        "label": "华中",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "华南",
+        "label": "华南",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "西南",
+        "label": "西南",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "西北",
+        "label": "西北",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "港澳台",
+        "label": "港澳台",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "海外",
+        "label": "海外",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "全国",
+        "label": "全国",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      },
+      {
+        "id": "其他",
+        "label": "其他",
+        "sorts": [
+          {
+            "key": "hot",
+            "name": "最热",
+            "default": true
+          },
+          {
+            "key": "new",
+            "name": "最新"
+          }
+        ]
+      }
+    ]
+  }
+}

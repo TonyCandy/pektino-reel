@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "com.twiclip.app",
+  "name": "TwiClip 推特视频榜",
+  "version": "1.0.1",
+  "apiVersion": "1",
+  "description": "twiclip.app 的 X/Twitter 视频榜：热度、24 小时、7 天、30 天、最新、全部六个榜单与关键词搜索；单集 MP4 播放：先解析 /media/video 的 302，再交给播放器直连 video.twimg.com 的 .mp4 直链。上游本身没有标题/作者字段，标题按来源域名与点赞数生成；#save 是工具页，未接入。",
+  "author": "scnet",
+  "runtime": { "kind": "quickjs", "entry": "source.js" },
+  "network": {
+    "origins": ["https://twiclip.app"],
+    "mediaOrigins": ["https://twiclip.app", "https://video.twimg.com", "https://pbs.twimg.com"],
+    "publishOrigins": []
+  },
+  "capabilities": {
+    "home": true,
+    "search": true,
+    "catalog": { "categories": true, "tags": false, "rankings": false, "authors": false },
+    "detail": { "episodes": true, "related": false, "comments": false },
+    "playback": { "hls": false, "mp4": true, "subtitles": false },
+    "posts": false,
+    "account": false,
+    "lines": false
+  },
+  "catalog": {
+    "channels": [
+      { "id": "heat", "label": "热度" },
+      { "id": "1d", "label": "24小时榜" },
+      { "id": "7d", "label": "7 天" },
+      { "id": "30d", "label": "30 天" },
+      { "id": "newest", "label": "最新" },
+      { "id": "all", "label": "全部视频" }
+    ]
+  },
+  "media": { "coverAspect": "auto" }
+}

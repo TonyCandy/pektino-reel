@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "cctv.yxg.pianku",
+    "name": "央视网片库",
+    "version": "1.1.0",
+    "apiVersion": "1",
+    "description": "央视网片库(tv.cctv.com/yxg)：电视剧/动画片/纪录片/特别节目四大分类，支持题材·频道、地区、年份、首字母筛选与最新/最早排序，搜索、选集与央视 HLS 多档清晰度（标清/高清/超清/蓝光）解析；收藏与观看历史由客户端自带。",
+    "author": "个人自用学习，不商用",
+    "runtime": {
+      "kind": "quickjs",
+      "entry": "inline"
+    },
+    "network": {
+      "origins": [
+        "https://api.cntv.cn",
+        "https://search.cctv.com",
+        "https://tv.cctv.com",
+        "https://vdn.apps.cntv.cn"
+      ],
+      "mediaOrigins": [
+        "https://*.cctvpic.com",
+        "https://*.qcloudcdn.com",
+        "https://*.lxdns.com",
+        "https://*.cntv.cn",
+        "https://*.v.cntv.cn",
+        "https://*.cctv.com",
+        "https://*.myqcloud.com"
+      ],
+      "publishOrigins": []
+    },
+    "capabilities": {
+      "home": true,
+      "search": true,
+      "catalog": {
+        "categories": true,
+        "topics": false,
+        "tags": false,
+        "rankings": false,
+        "authors": false
+      },
+      "detail": {
+        "episodes": true,
+        "related": false,
+        "comments": false
+      },
+      "playback": {
+        "hls": true,
+        "mp4": false,
+        "subtitles": false,
+        "qualities": true
+      },
+      "posts": false,
+      "account": false,
+      "lines": false
+    },
+    "catalog": {
+      "channels": [
+        {
+          "id": "dsj",
+          "label": "电视剧",
+          "icon": "film",
+          "sorts": [
+            {
+              "key": "all",
+              "name": "全部"
+            },
+            {
+              "key": "dq:内地（大陆）",
+              "name": "内地（大陆）"
+            },
+            {
+              "key": "dq:港澳台",
+              "name": "港澳台"
+            },
+            {
+              "key": "dq:欧美",
+              "name": "欧美"
+            },
+            {
+              "key": "dq:其他",
+              "name": "其他"
+            }
+          ],
+          "preview": {
+            "limit": 8,
+            "moreKind": "channel",
+            "moreCate": "dsj",
+            "moreName": "电视剧"
+          }
+        },
+        {
+          "id": "dhp",
+          "label": "动画片",
+          "icon": "layers",
+          "sorts": [
+            {
+              "key": "all",
+              "name": "全部"
+            },
+            {
+              "key": "dq:内地（大陆）",
+              "name": "内地（大陆）"
+            },
+            {
+              "key": "dq:港澳台",
+              "name": "港澳台"
+            },
+            {
+              "key": "dq:欧美",
+              "name": "欧美"
+            }
+          ],
+          "preview": {
+            "limit": 8,
+            "moreKind": "channel",
+            "moreCate": "dhp",
+            "moreName": "动画片"
+          }
+        },
+        {
+          "id": "jlp",
+          "label": "纪录片",
+          "icon": "award",
+          "sorts": [
+            {
+              "key": "all",
+              "name": "全部"
+            },
+            {
+              "key": "sc:人文历史",
+              "name": "人文历史"
+            },
+            {
+              "key": "sc:人物",
+              "name": "人物"
+            },
+            {
+              "key": "sc:军事",
+              "name": "军事"
+            },
+            {
+              "key": "sc:探索",
+              "name": "探索"
+            },
+            {
+              "key": "sc:社会",
+              "name": "社会"
+            },
+            {
+              "key": "sc:自然",
+              "name": "自然"
+            },
+            {
+              "key": "sc:时政",
+              "name": "时政"
+            },
+            {
+              "key": "sc:经济",
+              "name": "经济"
+            },
+            {
+              "key": "sc:科技",
+              "name": "科技"
+            }
+          ],
+          "preview": {
+            "limit": 8,
+            "moreKind": "channel",
+            "moreCate": "jlp",
+            "moreName": "纪录片"
+          }
+        },
+        {
+          "id": "tbjm",
+          "label": "特别节目",
+          "icon": "star",
+          "sorts": [
+            {
+              "key": "all",
+              "name": "全部"
+            },
+            {
+              "key": "sc:新闻",
+              "name": "新闻"
+            },
+            {
+              "key": "sc:经济",
+              "name": "经济"
+            },
+            {
+              "key": "sc:综艺",
+              "name": "综艺"
+            },
+            {
+              "key": "sc:体育",
+              "name": "体育"
+            },
+            {
+              "key": "sc:军事",
+              "name": "军事"
+            },
+            {
+              "key": "sc:影视",
+              "name": "影视"
+            },
+            {
+              "key": "sc:科教",
+              "name": "科教"
+            },
+            {
+              "key": "sc:戏曲",
+              "name": "戏曲"
+            },
+            {
+              "key": "sc:青少",
+              "name": "青少"
+            },
+            {
+              "key": "sc:音乐",
+              "name": "音乐"
+            },
+            {
+              "key": "sc:社会",
+              "name": "社会"
+            },
+            {
+              "key": "sc:文化",
+              "name": "文化"
+            },
+            {
+              "key": "sc:公益",
+              "name": "公益"
+            },
+            {
+              "key": "sc:其他",
+              "name": "其他"
+            }
+          ],
+          "preview": {
+            "limit": 8,
+            "moreKind": "channel",
+            "moreCate": "tbjm",
+            "moreName": "特别节目"
+          }
+        }
+      ],
+      "sorts": [
+        {
+          "key": "latest",
+          "name": "最新",
+          "default": true
+        },
+        {
+          "key": "oldest",
+          "name": "最早"
+        }
+      ]
+    },
+    "media": {
+      "coverAspect": "auto",
+      "imageHosts": [
+        "https://*.cctvpic.com"
+      ]
+    }
+  },
+  "code": "\"use strict\";\n/* ===========================================================================\n * 央视网片库 · tv.cctv.com/yxg  —  HGhubX v1 单文件视频源\n * 个人自用学习，不商用。仅做数据源解析：收藏 / 观看历史 / 播放进度 / 遥控器导航\n * 全部由 HGhubX 客户端自带能力处理，本脚本不重复实现。\n *\n * 站点结构（2026-12 实测）：\n *   列表 https://api.cntv.cn/List/getVideoAlbumList\n *        ?channelid=&fc=&sc=&area=&year=&letter=&channel=&p=&n=&serviceId=tvcctv&topv=1&sort=asc|desc\n *   选集 https://api.cntv.cn/NewVideo/getVideoListByAlbumIdNew?id=<albumId>&serviceId=tvcctv&p=&n=&sort=asc&mode=0\n *   播放 https://vdn.apps.cntv.cn/api/getHttpVideoInfo.do?pid=<guid>  → hls_url（HLS/m3u8）\n *   搜索 https://search.cctv.com/ifsearch.php?qtext=&type=video&p=   → 视频级结果（非专辑）\n *\n * 注：上游专辑 ID 是字符串（VIDA…），而 HGhubX 要求正整数 ID，故按宿主推荐做法\n *     用固定分桶映射（8 桶 × 250 条）把字符串 ID 稳定映射为正整数并持久化。\n * =========================================================================== */\n\nvar UA = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36\";\nvar REFERER = \"https://tv.cctv.com/yxg/\";\nvar API_LIST = \"https://api.cntv.cn/List/getVideoAlbumList\";\nvar API_ALBUM = \"https://api.cntv.cn/NewVideo/getVideoListByAlbumIdNew\";\nvar API_PLAY = \"https://vdn.apps.cntv.cn/api/getHttpVideoInfo.do\";\nvar API_SEARCH = \"https://search.cctv.com/ifsearch.php\";\nvar PAGE_SIZE = 24;\nvar EP_PAGE_SIZE = 100;\nvar MAX_EP_PAGES = 8;\n\n/* 分类配置与筛选项（由 build/mkdata.mjs 从官网分类页抽取，构建期注入） */\nvar FILTERS = {\"dsj\":{\"fc\":\"电视剧\",\"channelid\":\"CHAL1460955853485115\",\"flParam\":\"sc\",\"flLabel\":\"题材\",\"second\":\"dq\",\"fl\":[[\"\",\"全部\"],[\"谍战\",\"谍战\"],[\"悬疑\",\"悬疑\"],[\"刑侦\",\"刑侦\"],[\"历史\",\"历史\"],[\"古装\",\"古装\"],[\"武侠\",\"武侠\"],[\"军旅\",\"军旅\"],[\"战争\",\"战争\"],[\"喜剧\",\"喜剧\"],[\"青春\",\"青春\"],[\"言情\",\"言情\"],[\"偶像\",\"偶像\"],[\"家庭\",\"家庭\"],[\"年代\",\"年代\"],[\"革命\",\"革命\"],[\"农村\",\"农村\"],[\"都市\",\"都市\"],[\"其他\",\"其他\"]],\"sc\":[],\"dq\":[[\"\",\"全部\"],[\"内地（大陆）\",\"内地（大陆）\"],[\"港澳台\",\"港澳台\"],[\"欧美\",\"欧美\"],[\"其他\",\"其他\"]],\"nf\":[[\"\",\"全部\"],[\"2026\",\"2026\"],[\"2025\",\"2025\"],[\"2024\",\"2024\"],[\"2023\",\"2023\"],[\"2022\",\"2022\"],[\"2021\",\"2021\"],[\"2020\",\"2020\"],[\"2019\",\"2019\"],[\"2018\",\"2018\"],[\"2017\",\"2017\"],[\"2016\",\"2016\"],[\"2015\",\"2015\"],[\"2014\",\"2014\"],[\"2013\",\"2013\"],[\"2012\",\"2012\"],[\"2011\",\"2011\"],[\"2010\",\"2010\"],[\"2009\",\"2009\"],[\"2008\",\"2008\"],[\"2007\",\"2007\"],[\"2006\",\"2006\"],[\"2005\",\"2005\"],[\"2004\",\"2004\"],[\"2003\",\"2003\"],[\"2002\",\"2002\"],[\"2001\",\"2001\"],[\"2000\",\"2000\"],[\"1999\",\"1999\"],[\"1998\",\"1998\"],[\"1997\",\"1997\"]],\"zm\":[[\"\",\"全部\"],[\"A\",\"A\"],[\"B\",\"B\"],[\"C\",\"C\"],[\"D\",\"D\"],[\"E\",\"E\"],[\"F\",\"F\"],[\"G\",\"G\"],[\"H\",\"H\"],[\"I\",\"I\"],[\"J\",\"J\"],[\"K\",\"K\"],[\"L\",\"L\"],[\"M\",\"M\"],[\"N\",\"N\"],[\"O\",\"O\"],[\"P\",\"P\"],[\"Q\",\"Q\"],[\"R\",\"R\"],[\"S\",\"S\"],[\"T\",\"T\"],[\"U\",\"U\"],[\"V\",\"V\"],[\"W\",\"W\"],[\"X\",\"X\"],[\"Y\",\"Y\"],[\"Z\",\"Z\"]]},\"dhp\":{\"fc\":\"动画片\",\"channelid\":\"CHAL1460955899450127\",\"flParam\":\"sc\",\"flLabel\":\"题材\",\"second\":\"dq\",\"fl\":[[\"\",\"全部\"],[\"亲子\",\"亲子\"],[\"搞笑\",\"搞笑\"],[\"冒险\",\"冒险\"],[\"动作\",\"动作\"],[\"宠物\",\"宠物\"],[\"体育\",\"体育\"],[\"益智\",\"益智\"],[\"历史\",\"历史\"],[\"教育\",\"教育\"],[\"校园\",\"校园\"],[\"言情\",\"言情\"],[\"武侠\",\"武侠\"],[\"经典\",\"经典\"],[\"未来\",\"未来\"],[\"古代\",\"古代\"],[\"神话\",\"神话\"],[\"真人\",\"真人\"],[\"励志\",\"励志\"],[\"热血\",\"热血\"],[\"奇幻\",\"奇幻\"],[\"童话\",\"童话\"],[\"剧情\",\"剧情\"],[\"夺宝\",\"夺宝\"],[\"其他\",\"其他\"]],\"sc\":[],\"dq\":[[\"\",\"全部\"],[\"内地（大陆）\",\"内地（大陆）\"],[\"港澳台\",\"港澳台\"],[\"欧美\",\"欧美\"]],\"nf\":[],\"zm\":[[\"\",\"全部\"],[\"A\",\"A\"],[\"B\",\"B\"],[\"C\",\"C\"],[\"D\",\"D\"],[\"E\",\"E\"],[\"F\",\"F\"],[\"G\",\"G\"],[\"H\",\"H\"],[\"I\",\"I\"],[\"J\",\"J\"],[\"K\",\"K\"],[\"L\",\"L\"],[\"M\",\"M\"],[\"N\",\"N\"],[\"O\",\"O\"],[\"P\",\"P\"],[\"Q\",\"Q\"],[\"R\",\"R\"],[\"S\",\"S\"],[\"T\",\"T\"],[\"U\",\"U\"],[\"V\",\"V\"],[\"W\",\"W\"],[\"X\",\"X\"],[\"Y\",\"Y\"],[\"Z\",\"Z\"]]},\"jlp\":{\"fc\":\"纪录片\",\"channelid\":\"CHAL1460955924871139\",\"flParam\":\"channel\",\"flLabel\":\"频道\",\"second\":\"sc\",\"fl\":[[\"\",\"全部\"],[\"CCTV-1综合,CCTV-1高清,CCTV-1综合高清\",\"CCTV-1综合\"],[\"CCTV-2财经,CCTV-2高清,CCTV-2财经高清\",\"CCTV-2财经\"],[\"CCTV-3综艺,CCTV-3综艺高清\",\"CCTV-3综艺\"],[\"CCTV-4中文国际,CCTV-4高清,CCTV-4中文国际(亚)高清\",\"CCTV-4中文国际\"],[\"CCTV-5体育,CCTV-5体育高清\",\"CCTV-5体育\"],[\"CCTV-6电影,CCTV-6电影高清\",\"CCTV-6电影\"],[\"CCTV-7军事农业,CCTV-7军事农业高清，CCTV-7国防军事高清\",\"CCTV-7国防军事\"],[\"CCTV-9纪录,CCTV-9高清,CCTV-9纪录高清\",\"CCTV-9纪录\"],[\"CCTV-10科教,CCTV-10高清,CCTV-10科教高清\",\"CCTV-10科教\"],[\"CCTV-11戏曲\",\"CCTV-11戏曲\"],[\"CCTV-12社会与法,CCTV-12社会与法高清\",\"CCTV-12社会与法\"],[\"CCTV-13新闻\",\"CCTV-13新闻\"],[\"CCTV-14少儿,CCTV-14少儿高清\",\"CCTV-14少儿\"],[\"CCTV-15音乐,CCTV-15音乐高清\",\"CCTV-15音乐\"],[\"CCTV-17农业农村高清\",\"CCTV-17农业农村\"]],\"sc\":[[\"\",\"全部\"],[\"人文历史\",\"人文历史\"],[\"人物\",\"人物\"],[\"军事\",\"军事\"],[\"探索\",\"探索\"],[\"社会\",\"社会\"],[\"自然\",\"自然\"],[\"时政\",\"时政\"],[\"经济\",\"经济\"],[\"科技\",\"科技\"]],\"dq\":[],\"nf\":[[\"\",\"全部\"],[\"2026\",\"2026\"],[\"2025\",\"2025\"],[\"2024\",\"2024\"],[\"2023\",\"2023\"],[\"2022\",\"2022\"],[\"2021\",\"2021\"],[\"2020\",\"2020\"],[\"2019\",\"2019\"],[\"2018\",\"2018\"],[\"2017\",\"2017\"],[\"2016\",\"2016\"],[\"2015\",\"2015\"],[\"2014\",\"2014\"],[\"2013\",\"2013\"],[\"2012\",\"2012\"],[\"2011\",\"2011\"],[\"2010\",\"2010\"],[\"2009\",\"2009\"],[\"2008\",\"2008\"]],\"zm\":[[\"\",\"全部\"],[\"A\",\"A\"],[\"B\",\"B\"],[\"C\",\"C\"],[\"D\",\"D\"],[\"E\",\"E\"],[\"F\",\"F\"],[\"G\",\"G\"],[\"H\",\"H\"],[\"I\",\"I\"],[\"J\",\"J\"],[\"K\",\"K\"],[\"L\",\"L\"],[\"M\",\"M\"],[\"N\",\"N\"],[\"O\",\"O\"],[\"P\",\"P\"],[\"Q\",\"Q\"],[\"R\",\"R\"],[\"S\",\"S\"],[\"T\",\"T\"],[\"U\",\"U\"],[\"V\",\"V\"],[\"W\",\"W\"],[\"X\",\"X\"],[\"Y\",\"Y\"],[\"Z\",\"Z\"]]},\"tbjm\":{\"fc\":\"特别节目\",\"channelid\":\"CHAL1460955953877151\",\"flParam\":\"channel\",\"flLabel\":\"频道\",\"second\":\"sc\",\"fl\":[[\"\",\"全部\"],[\"CCTV-1综合,CCTV-1高清,CCTV-1综合高清\",\"CCTV-1综合\"],[\"CCTV-2财经,CCTV-2高清,CCTV-2财经高清\",\"CCTV-2财经\"],[\"CCTV-3综艺,CCTV-3高清,CCTV-3综艺高清\",\"CCTV-3综艺\"],[\"CCTV-4中文国际,CCTV-4高清,CCTV-4中文国际(亚)高清,CCTV-4中文国际(亚)\",\"CCTV-4中文国际\"],[\"CCTV-5体育,CCTV-5高清,CCTV-5体育高清\",\"CCTV-5体育\"],[\"CCTV-6电影,CCTV-6高清,CCTV-6电影高清\",\"CCTV-6电影\"],[\"CCTV-7军事农业,CCTV-7高清,CCTV-7军事农业高清,CCTV-7国防军事高清\",\"CCTV-7国防军事\"],[\"CCTV-8电视剧,CCTV-8高清,CCTV-8电视剧高清\",\"CCTV-8电视剧\"],[\"CCTV-9纪录,CCTV-9高清,CCTV-9纪录高清\",\"CCTV-9纪录\"],[\"CCTV-10科教,CCTV-10高清,CCTV-10科教高清\",\"CCTV-10科教\"],[\"CCTV-11戏曲,CCTV-11高清,CCTV-11戏曲高清\",\"CCTV-11戏曲\"],[\"CCTV-12社会与法,CCTV-12高清,CCTV-12社会与法高清\",\"CCTV-12社会与法\"],[\"CCTV-13新闻,CCTV-13高清,CCTV-13新闻高清\",\"CCTV-13新闻\"],[\"CCTV-14少儿,CCTV-14高清,CCTV-14少儿高清\",\"CCTV-14少儿\"],[\"CCTV-15音乐,CCTV-15高清,CCTV-15音乐高清\",\"CCTV-15音乐\"],[\"CCTV-17农业农村高清\",\"CCTV-17农业农村\"]],\"sc\":[[\"\",\"全部\"],[\"新闻\",\"新闻\"],[\"经济\",\"经济\"],[\"综艺\",\"综艺\"],[\"体育\",\"体育\"],[\"军事\",\"军事\"],[\"影视\",\"影视\"],[\"科教\",\"科教\"],[\"戏曲\",\"戏曲\"],[\"青少\",\"青少\"],[\"音乐\",\"音乐\"],[\"社会\",\"社会\"],[\"文化\",\"文化\"],[\"公益\",\"公益\"],[\"其他\",\"其他\"]],\"dq\":[],\"nf\":[],\"zm\":[[\"\",\"全部\"],[\"A\",\"A\"],[\"B\",\"B\"],[\"C\",\"C\"],[\"D\",\"D\"],[\"E\",\"E\"],[\"F\",\"F\"],[\"G\",\"G\"],[\"H\",\"H\"],[\"I\",\"I\"],[\"J\",\"J\"],[\"K\",\"K\"],[\"L\",\"L\"],[\"M\",\"M\"],[\"N\",\"N\"],[\"O\",\"O\"],[\"P\",\"P\"],[\"Q\",\"Q\"],[\"R\",\"R\"],[\"S\",\"S\"],[\"T\",\"T\"],[\"U\",\"U\"],[\"V\",\"V\"],[\"W\",\"W\"],[\"X\",\"X\"],[\"Y\",\"Y\"],[\"Z\",\"Z\"]]}};\n\nvar CHANNEL_ORDER = [\"dsj\", \"dhp\", \"jlp\", \"tbjm\"];\nvar CHANNEL_LABEL = { dsj: \"电视剧\", dhp: \"动画片\", jlp: \"纪录片\", tbjm: \"特别节目\" };\n\n/* ---------------------------------------------------------------- 基础工具 */\n\nfunction makeUserError(msg) {\n  var e = new Error(String(msg));\n  e.code = \"APP_ERROR\";\n  return e;\n}\nfunction toInt(v, d) {\n  var n = parseInt(v, 10);\n  return isNaN(n) ? (d || 0) : n;\n}\nfunction clamp(n, lo, hi) {\n  n = toInt(n, lo);\n  return n < lo ? lo : (n > hi ? hi : n);\n}\nfunction enc(v) {\n  return encodeURIComponent(String(v));\n}\nfunction absUrl(raw) {\n  var s = String(raw || \"\").trim();\n  if (!s) return \"\";\n  if (s.indexOf(\"//\") === 0) return \"https:\" + s;\n  if (s.charAt(0) === \"/\") return \"https://tv.cctv.com\" + s;\n  return s.replace(/^http:\\/\\//i, \"https://\");\n}\nfunction stripTags(s) {\n  return String(s || \"\").replace(/<[^>]*>/g, \"\").replace(/&nbsp;/g, \" \").replace(/&amp;/g, \"&\").replace(/\\s+/g, \" \").trim();\n}\nfunction buildQuery(params) {\n  var parts = [];\n  for (var k in params) {\n    if (!Object.prototype.hasOwnProperty.call(params, k)) continue;\n    var v = params[k];\n    if (v === null || v === undefined || v === \"\") continue;\n    parts.push(enc(k) + \"=\" + enc(v));\n  }\n  return parts.join(\"&\");\n}\nfunction secondsFromClock(s) {\n  var m = String(s || \"\").match(/^(\\d{1,2}):(\\d{2}):(\\d{2})$/);\n  if (!m) return 0;\n  return toInt(m[1]) * 3600 + toInt(m[2]) * 60 + toInt(m[3]);\n}\nfunction clockFromSeconds(sec) {\n  var n = toInt(sec, 0);\n  if (n <= 0) return \"\";\n  var h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), s = n % 60;\n  var mm = (m < 10 ? \"0\" : \"\") + m;\n  var ss = (s < 10 ? \"0\" : \"\") + s;\n  return (h > 0 ? h + \":\" + mm : mm) + \":\" + ss;\n}\n\n/* -------------------------------------------------------------- 网络请求层 */\n\nfunction requestText(url, extraHeaders) {\n  var headers = {\n    \"User-Agent\": UA,\n    \"Accept\": \"application/json, text/javascript, text/html, */*; q=0.01\",\n    \"Accept-Language\": \"zh-CN,zh;q=0.9\",\n    \"Referer\": REFERER\n  };\n  if (extraHeaders) {\n    for (var k in extraHeaders) {\n      if (Object.prototype.hasOwnProperty.call(extraHeaders, k)) headers[k] = extraHeaders[k];\n    }\n  }\n  return host.fetchAsync({\n    url: url,\n    method: \"GET\",\n    headers: headers,\n    timeoutMs: 12000\n  }).then(function (res) {\n    if (!res) throw makeUserError(\"央视网片库无响应，请检查网络后重试\");\n    if (!res.ok) {\n      if (res.status === 403 || res.status === 412) {\n        throw makeUserError(\"央视网片库暂时拒绝了本次请求（HTTP \" + res.status + \"），请稍后再试\");\n      }\n      if (res.status >= 500) {\n        throw makeUserError(\"央视网片库服务暂时不可用（HTTP \" + res.status + \"），请稍后再试\");\n      }\n      throw makeUserError(\"央视网片库请求失败（HTTP \" + res.status + \"）\");\n    }\n    var text = String(res.text || \"\").replace(/^\\uFEFF/, \"\");\n    if (!text.trim()) throw makeUserError(\"央视网片库返回了空内容，接口可能已调整，源需要更新\");\n    return text;\n  }, function (err) {\n    var msg = String((err && err.message) || \"请求失败\");\n    if (/timeout|timed out|超时/i.test(msg)) {\n      throw makeUserError(\"央视网片库响应超时，请稍后重试\");\n    }\n    throw makeUserError(\"网络异常（\" + msg + \"），请检查网络后重试\");\n  });\n}\n\nfunction parseJsonText(text, what) {\n  var t = String(text || \"\").trim();\n  // 兼容 JSONP 包装：Callback({...}) / cb({...});\n  if (t.charAt(0) !== \"{\" && t.charAt(0) !== \"[\") {\n    var m = t.match(/^[A-Za-z_$][\\w$.]*\\s*\\(([\\s\\S]*)\\)\\s*;?$/);\n    if (m) t = m[1].trim();\n  }\n  if (t.charAt(0) !== \"{\" && t.charAt(0) !== \"[\") {\n    throw makeUserError(\"央视网片库\" + what + \"返回的不是 JSON，页面结构可能已改版，源需要更新\");\n  }\n  try {\n    return JSON.parse(t);\n  } catch (e) {\n    throw makeUserError(\"央视网片库\" + what + \"数据无法解析，页面结构可能已改版，源需要更新\");\n  }\n}\n\nfunction requestJson(url, what, extraHeaders) {\n  return requestText(url, extraHeaders).then(function (text) {\n    return parseJsonText(text, what || \"接口\");\n  });\n}\n\nfunction assertNoErrcode(json, what) {\n  if (json && json.errcode) {\n    throw makeUserError(\"央视网片库\" + (what || \"接口\") + \"返回错误（\" + json.errcode + \"），接口可能已调整，源需要更新\");\n  }\n}\n\n/* ------------------------------------------- 字符串 ID → 正整数 ID 稳定映射 */\n\nvar BUCKET_COUNT = 8;\nvar BUCKET_LIMIT = 250;\n\nfunction idOfRaw(raw) {\n  var hex = host.crypto.sha256Hex(String(raw));\n  var id = parseInt(hex.slice(0, 13), 16);\n  return id > 0 ? id : 1;\n}\n\nfunction rememberRaw(raw) {\n  var s = String(raw || \"\");\n  if (!s) return 0;\n  var id = idOfRaw(s);\n  var key = \"m\" + (id % BUCKET_COUNT);\n  var map = {};\n  try {\n    map = JSON.parse(host.storage.get(key) || \"{}\") || {};\n  } catch (e) {\n    map = {};\n  }\n  if (map[id] !== s) {\n    delete map[id];\n    map[id] = s;\n    var keys = Object.keys(map);\n    while (keys.length > BUCKET_LIMIT) delete map[keys.shift()];\n    try {\n      host.storage.set(key, JSON.stringify(map));\n    } catch (e) {}\n  }\n  return id;\n}\n\nfunction rawOfId(id) {\n  var n = toInt(id, 0);\n  if (n <= 0) return \"\";\n  var key = \"m\" + (n % BUCKET_COUNT);\n  var map = {};\n  try {\n    map = JSON.parse(host.storage.get(key) || \"{}\") || {};\n  } catch (e) {\n    map = {};\n  }\n  return map[String(n)] || \"\";\n}\n\nfunction noMappingError() {\n  return makeUserError(\"该节目信息已失效（本地缓存被清理），请返回列表重新进入\");\n}\n\n/* ------------------------------------------------------- 筛选参数与分类编址 */\n\nfunction channelCfg(key) {\n  var cfg = FILTERS[key];\n  return cfg ? cfg : null;\n}\n\n/* cate 形如：dsj | dsj~fl=都市 | dsj~nf=2024&dq=欧美&zm=H */\nfunction parseCate(cate) {\n  var raw = String(cate || \"\").trim();\n  var out = { ch: \"\", fl: \"\", sc: \"\", nf: \"\", dq: \"\", zm: \"\" };\n  if (!raw) return out;\n  var seg = raw.split(\"~\");\n  var chKey = seg[0];\n  if (!channelCfg(chKey)) {\n    for (var i = 0; i < CHANNEL_ORDER.length; i++) {\n      if (CHANNEL_LABEL[CHANNEL_ORDER[i]] === chKey) { chKey = CHANNEL_ORDER[i]; break; }\n    }\n  }\n  out.ch = channelCfg(chKey) ? chKey : \"\";\n  if (seg.length > 1) {\n    var pairs = seg[1].split(\"&\");\n    for (var j = 0; j < pairs.length; j++) {\n      var kv = pairs[j].split(\"=\");\n      var k = kv[0];\n      var v = \"\";\n      try { v = decodeURIComponent(kv.slice(1).join(\"=\") || \"\"); } catch (e) { v = kv.slice(1).join(\"=\"); }\n      if (k === \"fl\" || k === \"nf\" || k === \"dq\" || k === \"zm\" || k === \"sc\") out[k] = v;\n    }\n  }\n  return out;\n}\n\nfunction encodeFilters(ch, f) {\n  var parts = [];\n  if (f.fl) parts.push(\"fl=\" + enc(f.fl));\n  if (f.sc) parts.push(\"sc=\" + enc(f.sc));\n  if (f.nf) parts.push(\"nf=\" + enc(f.nf));\n  if (f.dq) parts.push(\"dq=\" + enc(f.dq));\n  if (f.zm) parts.push(\"zm=\" + enc(f.zm));\n  return parts.length ? ch + \"~\" + parts.join(\"&\") : ch;\n}\n\n/* ------------------------------------------------------------ 列表接口调用 */\n\nfunction orderToSort(order) {\n  var k = String(order || \"\").toLowerCase();\n  if (k === \"oldest\" || k === \"asc\" || k === \"最早\") return \"asc\";\n  return \"desc\";\n}\n\nfunction albumListUrl(chKey, filters, page, size, order) {\n  var cfg = channelCfg(chKey);\n  var params = {\n    serviceId: \"tvcctv\",\n    topv: 1,\n    channelid: cfg.channelid,\n    fc: cfg.fc,\n    p: page,\n    n: size\n  };\n  if (filters.fl) params[cfg.flParam] = filters.fl;\n  if (filters.sc && (cfg.sc || []).length) params.sc = filters.sc;\n  if (filters.dq && (cfg.dq || []).length) params.area = filters.dq;\n  if (filters.nf) params.year = filters.nf;\n  if (filters.zm) params.letter = filters.zm;\n  params.sort = orderToSort(order);\n  return API_LIST + \"?\" + buildQuery(params);\n}\n\nfunction mapAlbumCard(it, chKey) {\n  if (!it) return null;\n  var albumId = String(it.id || \"\").trim();\n  if (!albumId) return null;\n  var cover = absUrl(it.image2 || it.image || it.image3 || \"\");\n  if (!cover) return null;\n  var raw = \"A|\" + albumId + \"|\" + absUrl(it.url || \"\");\n  var id = rememberRaw(raw);\n  var title = stripTags(it.title || \"\");\n  if (!title) title = albumId;\n  var tags = [];\n  var push = function (v) {\n    var s = stripTags(v);\n    if (s && tags.indexOf(s) === -1 && tags.length < 6) tags.push(s);\n  };\n  push(it.fc); push(it.sc); push(it.area); push(it.year); push(it.channel);\n  var epCount = Math.max(1, toInt(it.count, 1));\n  var focus = toInt(it.focus_date, 0);\n  return {\n    id: id,\n    title: title,\n    cover: cover,\n    cover_fallbacks: [absUrl(it.image || \"\"), absUrl(it.image3 || \"\")].filter(function (u, i, arr) {\n      return u && u !== cover && arr.indexOf(u) === i;\n    }),\n    description: stripTags(it.brief || \"\"),\n    tags: tags,\n    score: 0,\n    episode_count: epCount,\n    total_episodes: epCount,\n    duration: \"\",\n    hot: 0,\n    like_count: 0,\n    collect_count: 0,\n    comment_count: 0,\n    is_finished: false,\n    is_original: 0,\n    last_ep_at: focus > 0 ? Math.floor(focus / 1000) : 0,\n    author: { id: 1, name: \"央视网\" }\n  };\n}\n\nfunction fetchAlbumPage(chKey, filters, page, size, order) {\n  var url = albumListUrl(chKey, filters, page, size, order);\n  return requestJson(url, \"片库列表\").then(function (json) {\n    assertNoErrcode(json, \"片库列表\");\n    var data = json && json.data;\n    if (!data || !data.list || !data.list.length && toInt(data.total, 0) > 0) {\n      // list 为空但 total > 0：视为接口结构变化\n      if (!data || typeof data.list === \"undefined\") {\n        throw makeUserError(\"央视网片库列表结构已变化（缺少 data.list），源需要更新\");\n      }\n    }\n    var list = (data && data.list) || [];\n    var items = [];\n    var seen = {};\n    for (var i = 0; i < list.length; i++) {\n      var card = mapAlbumCard(list[i], chKey);\n      if (!card || seen[card.id]) continue;\n      seen[card.id] = true;\n      items.push(card);\n    }\n    return {\n      items: items,\n      total: toInt(data && data.total, items.length)\n    };\n  });\n}\n\n/* --------------------------------------------------------------- 选集与播放 */\n\nfunction albumEpisodesUrl(albumId, page) {\n  return API_ALBUM + \"?\" + buildQuery({\n    id: albumId,\n    serviceId: \"tvcctv\",\n    p: page,\n    n: EP_PAGE_SIZE,\n    sort: \"asc\",\n    mode: 0\n  });\n}\n\nfunction mapEpisode(it, idx) {\n  var title = stripTags(it.title || (\"第 \" + (idx + 1) + \" 集\"));\n  var len = secondsFromClock(it.length);\n  return {\n    ep_num: idx + 1,\n    title: title,\n    duration: len,\n    status: 1,\n    guid: String(it.guid || \"\"),\n    video_url: absUrl(it.url || \"\")\n  };\n}\n\n/* 取整部专辑的分集（自动翻页，上限 MAX_EP_PAGES 页） */\nfunction loadAlbumEpisodes(albumId, page) {\n  var p = page || 1;\n  return requestJson(albumEpisodesUrl(albumId, p), \"选集列表\").then(function (json) {\n    assertNoErrcode(json, \"选集列表\");\n    var data = json && json.data;\n    if (!data || !data.list) {\n      throw makeUserError(\"央视网片库选集结构已变化（缺少 data.list），源需要更新\");\n    }\n    var list = data.list || [];\n    var eps = [];\n    for (var i = 0; i < list.length; i++) eps.push(mapEpisode(list[i], eps.length));\n    var total = toInt(data.total, eps.length);\n    if (eps.length < total && p < MAX_EP_PAGES && list.length >= EP_PAGE_SIZE) {\n      return loadAlbumEpisodes(albumId, p + 1).then(function (rest) {\n        var offset = eps.length;\n        for (var j = 0; j < rest.eps.length; j++) {\n          var e = rest.eps[j];\n          e.ep_num = offset + j + 1;\n          eps.push(e);\n        }\n        return { eps: eps, rawFirst: list[0] || null };\n      });\n    }\n    return { eps: eps, rawFirst: list[0] || null };\n  });\n}\n\nfunction extractAlbumIdFromHtml(html) {\n  var m = String(html || \"\").match(/VIDA[0-9A-Za-z]{15,}/);\n  return m ? m[0] : \"\";\n}\nfunction extractGuidFromHtml(html) {\n  var s = String(html || \"\");\n  var m = s.match(/[\"']guid[\"']\\s*[:=]\\s*[\"']([0-9a-fA-F]{32})[\"']/);\n  if (m) return m[1];\n  m = s.match(/videoCenterId\\s*[:=]\\s*[\"']([0-9a-fA-F]{32})[\"']/);\n  return m ? m[1] : \"\";\n}\nfunction extractPageTitle(html) {\n  var s = String(html || \"\");\n  var m = s.match(/<meta[^>]+property=[\"']og:title[\"'][^>]+content=[\"']([^\"']+)[\"']/i);\n  if (m) return stripTags(m[1]);\n  m = s.match(/<title>([\\s\\S]{0,120}?)<\\/title>/i);\n  return m ? stripTags(m[1]) : \"\";\n}\nfunction extractPageDesc(html) {\n  var s = String(html || \"\");\n  var m = s.match(/<meta[^>]+(?:name|property)=[\"'](?:og:)?description[\"'][^>]+content=[\"']([^\"']*)[\"']/i);\n  return m ? stripTags(m[1]) : \"\";\n}\n\n/* 把映射值解析成专辑上下文：{albumId, pageTitle, pageDesc} */\nfunction resolveAlbumContext(raw) {\n  var s = String(raw || \"\");\n  if (!s) return Promise.reject(noMappingError());\n  var bits = s.split(\"|\");\n  var kind = bits[0];\n  if (kind === \"A\") {\n    return Promise.resolve({ albumId: bits[1] || \"\", pageTitle: \"\", pageDesc: \"\" });\n  }\n  if (kind === \"V\") {\n    var pageUrl = bits.slice(1).join(\"|\");\n    if (!pageUrl) return Promise.reject(noMappingError());\n    return requestText(pageUrl, { Referer: \"https://tv.cctv.com/\" }).then(function (html) {\n      var albumId = extractAlbumIdFromHtml(html);\n      if (!albumId) {\n        throw makeUserError(\"该搜索结果不是央视网片库节目（无专辑信息），请换一个关键词\");\n      }\n      return { albumId: albumId, pageTitle: extractPageTitle(html), pageDesc: extractPageDesc(html) };\n    });\n  }\n  return Promise.reject(noMappingError());\n}\n\nfunction buildDetail(id, ctx, epsInfo) {\n  var eps = epsInfo.eps;\n  if (!eps.length) throw makeUserError(\"该节目暂无可播放剧集\");\n  var first = epsInfo.rawFirst || {};\n  var title = stripTags(first.title || \"\");\n  title = title.replace(/^《([^》]*)》/, \"$1\").replace(/\\s*第\\s*\\d+\\s*[集话期]$/, \"\").trim();\n  if (!title) title = ctx.pageTitle || \"央视网节目\";\n  var cover = absUrl(first.image || \"\");\n  var desc = stripTags(first.brief || \"\") || ctx.pageDesc || \"\";\n  var tags = [];\n  var push = function (v) {\n    var s = stripTags(v);\n    if (s && tags.indexOf(s) === -1 && tags.length < 6) tags.push(s);\n  };\n  push(first.fc); push(first.sc);\n  var yearMatch = String(first.focus_date || \"\").match(/^(\\d{4})-/);\n  if (yearMatch) push(yearMatch[1]);\n  if (!tags.length && ctx.pageTitle) push(ctx.pageTitle);\n  var outEps = [];\n  for (var i = 0; i < eps.length; i++) {\n    outEps.push({ ep_num: i + 1, title: eps[i].title, duration: eps[i].duration, status: 1 });\n  }\n  var total = outEps.length;\n  return {\n    id: id,\n    title: title,\n    description: desc,\n    cover: cover,\n    tags: tags,\n    score: 0,\n    episode_count: total,\n    total_episodes: total,\n    episodes: outEps,\n    counts: { collect: 0, comment: 0, hot: 0, like: 0 },\n    author: { id: 1, name: \"央视网\", avatar: \"\" },\n    is_finished: false,\n    is_original: 0\n  };\n}\n\n/* 解析 HLS 主清单（#EXT-X-STREAM-INF）得到各码率档位 */\nfunction resolveUrlRef(base, ref) {\n  var r = String(ref || \"\").trim();\n  if (!r) return \"\";\n  if (/^https:\\/\\//i.test(r)) return r;\n  var m = String(base).match(/^(https:\\/\\/[^\\/]+)([\\s\\S]*)$/);\n  if (!m) return r;\n  if (r.charAt(0) === \"/\") return m[1] + r;\n  var dir = m[2].replace(/[^\\/]*$/, \"\");\n  return m[1] + dir + r;\n}\n\nfunction parseMasterPlaylist(text, baseUrl) {\n  var lines = String(text || \"\").split(/\\r?\\n/);\n  var out = [];\n  var pending = null;\n  for (var i = 0; i < lines.length; i++) {\n    var line = lines[i].trim();\n    if (!line) continue;\n    if (line.indexOf(\"#EXT-X-STREAM-INF\") === 0) {\n      var bw = line.match(/BANDWIDTH=(\\d+)/i);\n      var res = line.match(/RESOLUTION=(\\d+)x(\\d+)/i);\n      pending = {\n        bandwidth: bw ? toInt(bw[1], 0) : 0,\n        width: res ? toInt(res[1], 0) : 0,\n        height: res ? toInt(res[2], 0) : 0\n      };\n      continue;\n    }\n    if (line.charAt(0) === \"#\") continue;\n    if (pending) {\n      var u = resolveUrlRef(baseUrl, line);\n      if (/^https:\\/\\//i.test(u)) {\n        pending.url = u;\n        pending.tier = tierOf(u);\n        out.push(pending);\n      }\n      pending = null;\n    }\n  }\n  return out;\n}\n\n/* CCTV 码率档位：450 标清 / 850 高清 / 1200 超清 / 2000 蓝光 */\nfunction tierOf(url) {\n  var m = String(url || \"\").match(/\\/asp\\/(?:h5e\\/)?hls\\/(\\d+)\\//i);\n  return m ? toInt(m[1], 0) : 0;\n}\n\nfunction qualityLabel(opt) {\n  var tier = toInt(opt.tier, 0);\n  var h = toInt(opt.height, 0);\n  var name = \"\";\n  if (tier >= 2000) name = \"蓝光\";\n  else if (tier >= 1200) name = \"超清\";\n  else if (tier >= 850) name = \"高清\";\n  else if (tier >= 400) name = \"标清\";\n  if (!name) name = h >= 1080 ? \"1080P\" : (h >= 720 ? \"720P\" : (h >= 480 ? \"480P\" : \"标清\"));\n  return h > 0 ? name + \" \" + h + \"P\" : name;\n}\n\n/* 单档 playlist 时尝试同路径的高码率兄弟档（最多 3 路并发探活） */\nfunction siblingTiers(url) {\n  var m = String(url || \"\").match(/^(https:\\/\\/[^\\/]+\\/asp\\/(?:h5e\\/)?hls\\/)main(\\/[\\s\\S]*\\/)main\\.m3u8(\\?[\\s\\S]*)?$/i);\n  if (!m) return [];\n  var out = [];\n  var tiers = [2000, 1200, 850];\n  for (var i = 0; i < tiers.length; i++) {\n    out.push({ tier: tiers[i], url: m[1] + tiers[i] + m[2] + tiers[i] + \".m3u8\" + (m[3] || \"\") });\n  }\n  return out;\n}\n\nfunction probePlaylist(opt) {\n  return requestText(opt.url, { Referer: \"https://tv.cctv.com/\" }).then(function (text) {\n    if (String(text).replace(/^\\uFEFF/, \"\").trim().indexOf(\"#EXTM3U\") !== 0) return null;\n    opt.height = 0;\n    opt.bandwidth = 0;\n    return opt;\n  }, function () {\n    return null;\n  });\n}\n\n/* 取某地址的全部可用档位；主清单无多档时回退为单路 + 兄弟档探活 */\nfunction streamsFromMaster(masterUrl) {\n  return requestText(masterUrl, { Referer: \"https://tv.cctv.com/\" }).then(function (text) {\n    var variants = parseMasterPlaylist(text, masterUrl);\n    if (variants.length > 0) return variants;\n    var base = [{ url: masterUrl, tier: tierOf(masterUrl), width: 0, height: 0, bandwidth: 0 }];\n    var sibs = siblingTiers(masterUrl).filter(function (s) {\n      return s.tier !== tierOf(masterUrl);\n    });\n    if (!sibs.length) return base;\n    return Promise.all(sibs.map(probePlaylist)).then(function (probed) {\n      var out = base.slice();\n      for (var i = 0; i < probed.length; i++) if (probed[i]) out.push(probed[i]);\n      return out;\n    });\n  });\n}\n\nfunction sortStreams(list) {\n  var seen = {};\n  var out = [];\n  for (var i = 0; i < list.length; i++) {\n    var s = list[i];\n    if (!s || !s.url || seen[s.url]) continue;\n    seen[s.url] = true;\n    out.push(s);\n  }\n  out.sort(function (a, b) {\n    var d = (toInt(b.bandwidth, 0) - toInt(a.bandwidth, 0));\n    if (d !== 0) return d;\n    d = (toInt(b.height, 0) - toInt(a.height, 0));\n    if (d !== 0) return d;\n    return toInt(b.tier, 0) - toInt(a.tier, 0);\n  });\n  return out;\n}\n\n/* 组装播放结果：优先 manifest.hls_h5e_url（自带 450/850/1200/2000 四档） */\nfunction buildStreams(json) {\n  var h5e = (json.manifest && json.manifest.hls_h5e_url) || \"\";\n  var plain = json.hls_url || \"\";\n  var first = h5e || plain;\n  var fallback = function () {\n    var single = pickHls(json);\n    return single ? { url: single, qualities: [] } : null;\n  };\n  if (!first) return Promise.resolve(fallback());\n\n  var attempt = function (url) {\n    return streamsFromMaster(url).then(function (opts) {\n      var sorted = sortStreams(opts);\n      if (!sorted.length) return null;\n      var qualities = [];\n      for (var i = 0; i < sorted.length && qualities.length < 16; i++) {\n        qualities.push({ id: \"q\" + (i + 1), label: qualityLabel(sorted[i]), url: sorted[i].url });\n      }\n      return { url: sorted[0].url, qualities: qualities.length > 1 ? qualities : [] };\n    }, function () {\n      return null;\n    });\n  };\n\n  return attempt(first).then(function (res) {\n    if (res) return res;\n    if (first !== plain && plain) return attempt(plain);\n    return null;\n  }).then(function (res) {\n    return res || fallback();\n  });\n}\n\n/* 从播放接口响应里挑出兜底地址 */\nfunction pickHls(json) {\n  if (!json) return \"\";\n  var cands = [];\n  var manifest = json.manifest || {};\n  if (json.hls_url) cands.push(json.hls_url);\n  if (manifest.hls_h5e_url) cands.push(manifest.hls_h5e_url);\n  if (Array.isArray(json.chapters)) {\n    for (var i = 0; i < json.chapters.length; i++) {\n      if (json.chapters[i] && json.chapters[i].url) cands.push(json.chapters[i].url);\n    }\n  }\n  var video = json.video || {};\n  if (video.url) cands.push(video.url);\n  if (Array.isArray(video.chapters)) {\n    for (var j = 0; j < video.chapters.length; j++) {\n      if (video.chapters[j] && video.chapters[j].url) cands.push(video.chapters[j].url);\n    }\n  }\n  if (manifest.hls_enc_url) cands.push(manifest.hls_enc_url);\n  var hls = \"\";\n  var mp4 = \"\";\n  for (var k = 0; k < cands.length; k++) {\n    var u = absUrl(cands[k]);\n    if (!/^https:\\/\\//i.test(u)) continue;\n    if (/\\.m3u8(\\?|$)/i.test(u) && !/enc\\/hls/i.test(u)) {\n      if (!hls) hls = u;\n    } else if (!mp4) {\n      mp4 = u;\n    }\n  }\n  return hls || mp4;\n}\n\n/* ------------------------------------------------------------------- 方法 */\n\nfunction init() {\n  return {};\n}\n\nfunction home(input) {\n  var page = clamp(input && input.page, 1, 500);\n  var size = clamp(input && input.size, 4, 60);\n  var perCh = Math.max(3, Math.floor(size / 4));\n  var tasks = [];\n  for (var i = 0; i < CHANNEL_ORDER.length; i++) {\n    tasks.push(fetchAlbumPage(CHANNEL_ORDER[i], {}, page, perCh, \"latest\"));\n  }\n  return Promise.all(tasks).then(function (groups) {\n    var items = [];\n    var seen = {};\n    var total = 0;\n    var minPages = 1;\n    var first = true;\n    for (var g = 0; g < groups.length; g++) {\n      total += groups[g].total;\n      var gp = Math.ceil(groups[g].total / perCh) || 1;\n      if (first) { minPages = gp; first = false; } else if (gp < minPages) minPages = gp;\n      for (var j = 0; j < groups[g].items.length; j++) {\n        var card = groups[g].items[j];\n        if (seen[card.id]) continue;\n        seen[card.id] = true;\n        card.tags = card.tags || [];\n        if (items.length < size) items.push(card);\n      }\n    }\n    items.sort(function (a, b) { return (b.last_ep_at || 0) - (a.last_ep_at || 0); });\n    return {\n      items: items.slice(0, size),\n      pagination: { page: page, size: size, pages: minPages, total: total }\n    };\n  });\n}\n\nfunction categories() {\n  var items = [];\n  var seen = {};\n  var add = function (cate, name) {\n    if (seen[cate]) return;\n    seen[cate] = true;\n    items.push({ id: cate, name: name });\n  };\n  for (var i = 0; i < CHANNEL_ORDER.length; i++) {\n    var key = CHANNEL_ORDER[i];\n    var cfg = channelCfg(key);\n    if (!cfg) continue;\n    var label = CHANNEL_LABEL[key];\n    var addList = function (list, dim, suffix) {\n      for (var n = 0; n < list.length; n++) {\n        var v = list[n][0];\n        var name = list[n][1];\n        if (!v) continue;\n        var f = { fl: \"\", nf: \"\", dq: \"\", zm: \"\" };\n        f[dim] = v;\n        add(encodeFilters(key, f), label + \" · \" + name + (suffix || \"\"));\n      }\n    };\n    addList(cfg.fl, \"fl\");   // 题材 / 频道\n    addList(cfg.sc || [], \"sc\"); // 纪录片 / 特别节目的题材\n    addList(cfg.nf, \"nf\", \"\"); // 年份\n    addList(cfg.zm, \"zm\", \"\"); // 首字母\n  }\n  return { items: items };\n}\n\nfunction category(input) {\n  var req = input || {};\n  var page = clamp(req.page, 1, 500);\n  var size = clamp(req.size, 4, 60);\n  var parsed = parseCate(req.cate);\n  var chKey = parsed.ch || (req.cate ? String(req.cate).split(\"~\")[0] : \"\") || CHANNEL_ORDER[0];\n  if (!channelCfg(chKey)) {\n    // 未知分类：回落到电视剧，避免整页空白\n    chKey = CHANNEL_ORDER[0];\n  }\n  var filters = { fl: parsed.fl, sc: parsed.sc, nf: parsed.nf, dq: parsed.dq, zm: parsed.zm };\n  var sortKey = req.sort ? String(req.sort) : \"\";\n  if (sortKey && sortKey !== \"all\") {\n    var sortVal = sortKey.indexOf(\"dq:\") === 0 ? sortKey.slice(3) : (sortKey.indexOf(\"sc:\") === 0 ? sortKey.slice(3) : sortKey);\n    if (sortVal.indexOf(\"%\") !== -1) {\n      try { sortVal = decodeURIComponent(sortVal); } catch (e) {}\n    }\n    if (sortKey.indexOf(\"sc:\") === 0) filters.sc = sortVal;\n    else filters.dq = sortVal;\n  }\n  return fetchAlbumPage(chKey, filters, page, size, req.order).then(function (res) {\n    return {\n      items: res.items,\n      pagination: {\n        page: page,\n        size: size,\n        pages: Math.ceil(res.total / size) || 0,\n        total: res.total\n      }\n    };\n  });\n}\n\nfunction search(input) {\n  var req = input || {};\n  var q = String(req.q || \"\").trim();\n  var page = clamp(req.page, 1, 500);\n  var size = clamp(req.size, 4, 40);\n  if (!q) {\n    return Promise.resolve({ keyword: q, items: [], pagination: { page: page, size: size, pages: 0, total: 0 } });\n  }\n  var skip = (page - 1) * size;\n  var apiPage = Math.floor(skip / 20) + 1;\n  var offset = skip % 20;\n\n  function load(p) {\n    var url = API_SEARCH + \"?\" + buildQuery({ qtext: q, type: \"video\", p: p, n: 20 });\n    return requestJson(url, \"搜索\", { Referer: \"https://search.cctv.com/\" }).then(function (json) {\n      var list = (json && json.list) || [];\n      return { json: json, list: list };\n    });\n  }\n\n  function collect(acc, apiP, off) {\n    return load(apiP).then(function (r) {\n      var json = r.json;\n      var list = r.list;\n      var total = toInt(json && json.total, 0);\n      acc.total = Math.max(acc.total, total);\n      var seen = {};\n      var sliceEnd = Math.min(list.length, off + size);\n      for (var i = off; i < sliceEnd && acc.items.length < size; i++) {\n        var it = list[i] || {};\n        var link = absUrl(it.urllink || \"\");\n        if (!/^https:\\/\\/tv\\.cctv\\.com\\//i.test(link)) continue;\n        var title = stripTags(it.all_title || it.title || \"\");\n        if (!title) continue;\n        var norm = title.replace(/[《》\\s]/g, \"\").replace(/第\\s*\\d+\\s*[集话期]$/, \"\");\n        if (seen[\"t:\" + norm]) continue;\n        var cover = absUrl(it.imglink || \"\");\n        if (!cover) continue;\n        var id = rememberRaw(\"V|\" + link);\n        if (seen[\"i:\" + id]) continue;\n        seen[\"t:\" + norm] = true;\n        seen[\"i:\" + id] = true;\n        var tags = [];\n        var push = function (v) {\n          var s = stripTags(v);\n          if (s && tags.indexOf(s) === -1 && tags.length < 4) tags.push(s);\n        };\n        push(it.channel); push(it.TV);\n        acc.items.push({\n          id: id,\n          title: title,\n          cover: cover,\n          cover_fallbacks: [],\n          description: stripTags(it.desc || \"\"),\n          tags: tags,\n          score: 0,\n          episode_count: 1,\n          total_episodes: 1,\n          duration: clockFromSeconds(it.durations),\n          hot: 0,\n          like_count: 0,\n          collect_count: 0,\n          comment_count: 0,\n          is_finished: false,\n          is_original: 0,\n          last_ep_at: Math.floor(toInt(it.playtime, 0) / 1000),\n          author: { id: 1, name: \"央视网\" }\n        });\n      }\n      // 严格按 offset 切片，不跨页补位，保证相邻页不会回捞同一条结果\n      void total;\n      return acc;\n    });\n  }\n\n  return collect({ items: [], total: 0 }, apiPage, offset).then(function (acc) {\n    return {\n      keyword: q,\n      items: acc.items,\n      pagination: {\n        page: page,\n        size: size,\n        pages: Math.ceil(acc.total / size) || (acc.items.length ? 1 : 0),\n        total: acc.total\n      }\n    };\n  });\n}\n\nfunction detail(input) {\n  var id = toInt(input && input.id, 0);\n  if (id <= 0) throw makeUserError(\"节目编号无效\");\n  var raw = rawOfId(id);\n  if (!raw) throw noMappingError();\n  return resolveAlbumContext(raw).then(function (ctx) {\n    if (!ctx.albumId) throw makeUserError(\"节目信息不完整，源需要更新\");\n    return loadAlbumEpisodes(ctx.albumId, 1).then(function (epsInfo) {\n      return buildDetail(id, ctx, epsInfo);\n    });\n  });\n}\n\nfunction playback(input) {\n  var id = toInt(input && input.id, 0);\n  var ep = clamp(input && input.ep, 1, 100000);\n  if (id <= 0) throw makeUserError(\"节目编号无效\");\n  var raw = rawOfId(id);\n  if (!raw) throw noMappingError();\n  return resolveAlbumContext(raw).then(function (ctx) {\n    if (!ctx.albumId) throw makeUserError(\"节目信息不完整，源需要更新\");\n    return loadAlbumEpisodes(ctx.albumId, 1).then(function (epsInfo) {\n      var eps = epsInfo.eps;\n      if (!eps.length) throw makeUserError(\"该节目暂无可播放剧集\");\n      var target = null;\n      for (var i = 0; i < eps.length; i++) {\n        if (eps[i].ep_num === ep) { target = eps[i]; break; }\n      }\n      if (!target) throw makeUserError(\"第 \" + ep + \" 集不存在，请返回选集重新选择\");\n      if (!target.guid) throw makeUserError(\"第 \" + ep + \" 集暂未获取到播放标识，请稍后重试\");\n      var playUrl = API_PLAY + \"?\" + buildQuery({ pid: target.guid });\n      return requestJson(playUrl, \"播放地址\", { Referer: \"https://tv.cctv.com/\" }).then(function (json) {\n        return buildStreams(json).then(function (st) {\n          if (!st || !st.url) {\n            if (json && (json.tip_msg || json.msg)) {\n              throw makeUserError(\"央视网未返回可播放地址：\" + stripTags(json.tip_msg || json.msg));\n            }\n            throw makeUserError(\"该集暂未提供可播放地址（可能已下线或地区受限），请换一集\");\n          }\n          return {\n            id: id,\n            ep: ep,\n            title: target.title,\n            duration: target.duration || 0,\n            video_url: st.url,\n            streams: { main: st.url },\n            qualities: st.qualities || [],\n            headers: {\n              \"Referer\": \"https://tv.cctv.com/\",\n              \"User-Agent\": UA\n            }\n          };\n        });\n      });\n    });\n  });\n}\n\nmodule.exports = {\n  init: init,\n  home: home,\n  search: search,\n  detail: detail,\n  playback: playback,\n  category: category,\n  categories: categories\n};\n",
+  "updateUrls": []
+}

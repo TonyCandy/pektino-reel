@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "com.twiclip.app",
+    "name": "TwiClip 推特视频榜",
+    "version": "1.0.1",
+    "apiVersion": "1",
+    "description": "twiclip.app 的 X/Twitter 视频榜：热度、24 小时、7 天、30 天、最新、全部六个榜单与关键词搜索；单集 MP4 播放：先解析 /media/video 的 302，再交给播放器直连 video.twimg.com 的 .mp4 直链。上游本身没有标题/作者字段，标题按来源域名与点赞数生成；#save 是工具页，未接入。",
+    "author": "scnet",
+    "runtime": {
+      "kind": "quickjs",
+      "entry": "inline"
+    },
+    "network": {
+      "origins": [
+        "https://twiclip.app"
+      ],
+      "mediaOrigins": [
+        "https://twiclip.app",
+        "https://video.twimg.com",
+        "https://pbs.twimg.com"
+      ],
+      "publishOrigins": []
+    },
+    "capabilities": {
+      "home": true,
+      "search": true,
+      "catalog": {
+        "categories": true,
+        "tags": false,
+        "rankings": false,
+        "authors": false
+      },
+      "detail": {
+        "episodes": true,
+        "related": false,
+        "comments": false
+      },
+      "playback": {
+        "hls": false,
+        "mp4": true,
+        "subtitles": false
+      },
+      "posts": false,
+      "account": false,
+      "lines": false
+    },
+    "catalog": {
+      "channels": [
+        {
+          "id": "heat",
+          "label": "热度"
+        },
+        {
+          "id": "1d",
+          "label": "24小时榜"
+        },
+        {
+          "id": "7d",
+          "label": "7 天"
+        },
+        {
+          "id": "30d",
+          "label": "30 天"
+        },
+        {
+          "id": "newest",
+          "label": "最新"
+        },
+        {
+          "id": "all",
+          "label": "全部视频"
+        }
+      ]
+    },
+    "media": {
+      "coverAspect": "auto"
+    }
+  },
+  "code": "/**\n * HGhubX v1 视频源插件：twiclip.app（X/Twitter 视频榜）\n *\n * 探站结论（与网页客户端同源的真实接口）：\n *   GET  /api/clips?board={heat|1d|7d|30d|newest|all}&q=&duration=&likes=0&sort=rank&offset={n}\n *        -> { total, items: [{ id, rank, likes, views, duration_seconds, page }] }\n *        每页固定 40 条（newest 为 20 条），offset 为条目偏移。\n *   POST /api/favorites  body: [\"<id>\"] -> { total, items: [...] }  （按 id 反查，详情/播放冷启动用）\n *   GET  /media/cover/{id}  -> 明文封面（JPEG/PNG）\n *   GET  /media/video/{id}  -> 302 跳转 video.twimg.com 的真实 MP4\n *\n * 上游本身没有标题、作者、简介字段，卡片标题按「来源域名 + 点赞数/时长」确定性生成，\n * 简介汇总点赞、浏览、时长；#save 是独立的收录工具页，不是可翻页列表，故未接入。\n */\n\"use strict\";\n\nvar BASE = \"https://twiclip.app\";\nvar UA = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36\";\nvar BOARDS = { heat: 1, \"1d\": 1, \"7d\": 1, \"30d\": 1, newest: 1, all: 1 };\nvar MAX_SIZE = 40;\n\n/* ------------------------------ 基础工具 ------------------------------ */\n\nfunction toInt(v) {\n  var n = parseInt(v, 10);\n  return isNaN(n) || n < 0 ? 0 : n;\n}\n\nfunction clampPage(page) {\n  var p = Math.floor(Number(page) || 1);\n  return p >= 1 ? p : 1;\n}\n\nfunction clampSize(size) {\n  var s = Math.floor(Number(size) || 20);\n  if (!(s >= 1)) s = 20;\n  return Math.min(MAX_SIZE, Math.max(1, s));\n}\n\nfunction emptyPage(req) {\n  return {\n    items: [],\n    pagination: { page: clampPage(req && req.page), pages: 0, size: clampSize(req && req.size), total: 0 }\n  };\n}\n\nfunction fmtDuration(sec) {\n  var s = toInt(sec);\n  if (s <= 0) return \"\";\n  var h = Math.floor(s / 3600);\n  var m = Math.floor((s % 3600) / 60);\n  var r = s % 60;\n  if (h > 0) return h + \":\" + String(m).padStart(2, \"0\") + \":\" + String(r).padStart(2, \"0\");\n  return m + \":\" + String(r).padStart(2, \"0\");\n}\n\nfunction fmtCount(n) {\n  var v = toInt(n);\n  if (v < 1000) return String(v);\n  if (v < 10000) return String(v).replace(/\\B(?=(\\d{3})+(?!\\d))/g, \",\");\n  var w = v / 10000;\n  return (w >= 100 ? String(Math.round(w)) : w.toFixed(1).replace(/\\.0$/, \"\")) + \"万\";\n}\n\nfunction hostOf(page) {\n  var m = /^https?:\\/\\/([^\\/?#]+)/i.exec(String(page || \"\"));\n  if (!m) return \"twiclip.app\";\n  return String(m[1]).replace(/^www\\./i, \"\").toLowerCase();\n}\n\n/* --------------------------- 字符串 ID 4 桶映射 --------------------------- */\n\nvar BUCKET_COUNT = 4;\nvar BUCKET_LIMIT = 250;\n\nfunction slugToId(slug) {\n  var hex = host.crypto.sha256Hex(String(slug || \"\").trim());\n  var id = parseInt(hex.slice(0, 13), 16);\n  return id > 0 ? id : 1;\n}\n\nfunction readBucket(key) {\n  try {\n    var map = JSON.parse(host.storage.get(key) || \"{}\");\n    return map && typeof map === \"object\" ? map : {};\n  } catch (e) {\n    return {};\n  }\n}\n\n/** 落盘 id -> 原始字符串的映射；同哈希冲突时向后探测，重复调用结果稳定。 */\nfunction saveSlugMapping(slug) {\n  var s = String(slug || \"\").trim();\n  if (!s) return 0;\n  var baseId = slugToId(s);\n  var id = baseId;\n  var key = \"\";\n  var map = null;\n  for (var probe = 0; probe < 8; probe++) {\n    id = baseId + probe;\n    key = \"sm_\" + (id % BUCKET_COUNT);\n    map = readBucket(key);\n    if (!map[String(id)] || map[String(id)] === s) break;\n  }\n  if (map[String(id)] === s) return id;\n  delete map[String(id)];\n  map[String(id)] = s;\n  var keys = Object.keys(map);\n  while (keys.length > BUCKET_LIMIT) delete map[keys.shift()];\n  host.storage.set(key, JSON.stringify(map));\n  return id;\n}\n\nfunction resolveSlugById(id) {\n  var n = Math.floor(Number(id));\n  if (!(n > 0)) return \"\";\n  var map = readBucket(\"sm_\" + (n % BUCKET_COUNT));\n  return String(map[String(n)] || \"\");\n}\n\n/* ------------------------------- 接口请求 ------------------------------- */\n\nfunction request(path, method, body) {\n  var headers = {\n    \"Accept\": \"application/json\",\n    \"User-Agent\": UA,\n    \"Referer\": BASE + \"/\"\n  };\n  if (body) headers[\"Content-Type\"] = \"application/json\";\n  return host.fetchAsync({\n    url: BASE + path,\n    method: method || \"GET\",\n    headers: headers,\n    body: body || undefined,\n    timeoutMs: 15000\n  }).then(function (res) {\n    if (!res || !res.ok) throw new Error(\"HTTP \" + (res ? res.status : \"0\") + \"（TwiClip 接口请求失败）\");\n    try {\n      return JSON.parse(String(res.text || \"\"));\n    } catch (e) {\n      throw new Error(\"TwiClip 接口返回了无法解析的数据\");\n    }\n  });\n}\n\nfunction getJson(path) {\n  return request(path, \"GET\", null);\n}\n\n/* ------------------------------- 数据映射 ------------------------------- */\n\nfunction baseMeta(it) {\n  var likes = toInt(it.likes);\n  var views = toInt(it.views);\n  var dur = Math.round(Number(it.duration_seconds) || 0);\n  var source = hostOf(it.page);\n  var title = \"推特视频 · \" + source;\n  if (likes > 0) title += \" · \" + fmtCount(likes) + \" 赞\";\n  else if (dur > 0) title += \" · \" + fmtDuration(dur);\n  var parts = [\"来源 \" + source];\n  if (views > 0) parts.push(fmtCount(views) + \" 次浏览\");\n  if (likes > 0) parts.push(fmtCount(likes) + \" 赞\");\n  if (dur > 0) parts.push(\"时长 \" + fmtDuration(dur));\n  var tags = [\"推特视频\"];\n  if (source && source !== \"twiclip.app\") tags.push(source);\n  var author = { id: slugToId(\"author:\" + source), name: source };\n  return {\n    slug: String(it.id || \"\"),\n    source: source,\n    likes: likes,\n    views: views,\n    duration: dur,\n    title: title,\n    description: parts.join(\" · \"),\n    tags: tags,\n    author: author\n  };\n}\n\nfunction toCard(it) {\n  if (!it || !it.id) return null;\n  var m = baseMeta(it);\n  var id = saveSlugMapping(m.slug);\n  return {\n    id: id,\n    title: m.title,\n    cover: BASE + \"/media/cover/\" + encodeURIComponent(m.slug),\n    description: m.description + (toInt(it.rank) > 0 ? \" · 榜单第 \" + toInt(it.rank) + \" 位\" : \"\"),\n    tags: m.tags,\n    score: 0,\n    episode_count: 1,\n    total_episodes: 1,\n    duration: fmtDuration(m.duration),\n    hot: m.views,\n    like_count: m.likes,\n    collect_count: 0,\n    comment_count: 0,\n    is_finished: true,\n    is_original: 0,\n    author: m.author\n  };\n}\n\n/* ------------------------------- 列表逻辑 ------------------------------- */\n\nfunction listPage(board, q, req) {\n  var page = clampPage(req && req.page);\n  var size = clampSize(req && req.size);\n  var offset = (page - 1) * size;\n  var path = \"/api/clips?board=\" + encodeURIComponent(board) +\n    \"&q=\" + encodeURIComponent(q || \"\") +\n    \"&duration=&likes=0&sort=rank&offset=\" + offset;\n  return getJson(path).then(function (data) {\n    var total = toInt(data && data.total);\n    var pages = Math.ceil(total / size);\n    if (page > pages) {\n      return { items: [], pagination: { page: page, pages: pages, size: size, total: total } };\n    }\n    var raw = data && Array.isArray(data.items) ? data.items : [];\n    var items = [];\n    var seen = {};\n    for (var i = 0; i < raw.length && items.length < size; i++) {\n      var card = toCard(raw[i]);\n      if (!card || seen[card.id]) continue;\n      seen[card.id] = 1;\n      items.push(card);\n    }\n    return { items: items, pagination: { page: page, pages: pages, size: size, total: total } };\n  });\n}\n\nfunction fetchItem(slug) {\n  return request(\"/api/favorites\", \"POST\", JSON.stringify([slug])).then(function (data) {\n    var it = data && Array.isArray(data.items) ? data.items[0] : null;\n    if (!it || String(it.id || \"\") !== slug) {\n      throw new Error(\"TwiClip 未返回该视频（编号：\" + slug + \"），可能已被移除\");\n    }\n    return it;\n  });\n}\n\nfunction requireSlug(id) {\n  var slug = resolveSlugById(id);\n  if (!slug) throw new Error(\"未知视频编号：\" + id + \"，请返回列表重新打开\");\n  return slug;\n}\n\n/**\n * 站点 /media/video/{id} 只会 302 到 video.twimg.com 的真实 MP4。\n * 这里手动跟随一次，拿到带 .mp4 后缀的直链，避免播放器因 302/无扩展名而 media_load_failed。\n * 解析失败时退回站点跳转地址（仍在 mediaOrigins 内）。\n */\nfunction videoUrlOf(slug) {\n  var fallback = BASE + \"/media/video/\" + encodeURIComponent(slug);\n  return host.fetchAsync({\n    url: fallback,\n    method: \"GET\",\n    headers: { \"User-Agent\": UA, \"Referer\": BASE + \"/\", \"Range\": \"bytes=0-1\" },\n    redirect: \"manual\",\n    timeoutMs: 15000\n  }).then(function (res) {\n    var h = (res && res.headers) || {};\n    var loc = h.location || h.Location || \"\";\n    if (res && res.status >= 300 && res.status < 400 && /^https:\\/\\//i.test(String(loc))) {\n      return String(loc);\n    }\n    return fallback;\n  }).catch(function () {\n    return fallback;\n  });\n}\n\n/* -------------------------------- 导出方法 -------------------------------- */\n\nvar source = {\n  init: function () {\n    return { ok: true };\n  },\n\n  /** 首页 = 热度榜 */\n  home: function (req) {\n    return listPage(\"heat\", \"\", req);\n  },\n\n  /** 分类：cate 直接对应站点 board（heat/1d/7d/30d/newest/all） */\n  category: function (req) {\n    var cate = String((req && req.cate) || \"\").trim();\n    if (!BOARDS[cate]) return Promise.resolve(emptyPage(req));\n    return listPage(cate, \"\", req);\n  },\n\n  /** 搜索：站点 /api/clips?q= 为真实服务端过滤（按来源页/编号匹配，中文无标题可搜） */\n  search: function (req) {\n    var q = String((req && req.q) || \"\").trim();\n    if (!q) {\n      var empty = emptyPage(req);\n      empty.keyword = q;\n      return Promise.resolve(empty);\n    }\n    return listPage(\"all\", q, req).then(function (page) {\n      page.keyword = q;\n      return page;\n    });\n  },\n\n  /** 详情：id 反查原始字符串 -> /api/favorites 取单条真实元数据（冷沙箱可用） */\n  detail: function (req) {\n    var id = Math.floor(Number(req && req.id));\n    var slug = requireSlug(id);\n    return fetchItem(slug).then(function (it) {\n      var m = baseMeta(it);\n      return {\n        id: id,\n        title: m.title,\n        description: m.description,\n        cover: BASE + \"/media/cover/\" + encodeURIComponent(slug),\n        tags: m.tags,\n        score: 0,\n        episode_count: 1,\n        total_episodes: 1,\n        episodes: [{ ep_num: 1, title: \"正片\", duration: m.duration, status: 1 }],\n        counts: { collect: 0, comment: 0, hot: m.views, like: m.likes },\n        author: m.author,\n        is_finished: true,\n        is_original: 0,\n        duration: m.duration\n      };\n    });\n  },\n\n  /** 播放：单集，/media/video/{id} 由站点 302 到 video.twimg.com 的真实 MP4 */\n  playback: function (req) {\n    var id = Math.floor(Number(req && req.id));\n    var ep = Math.floor(Number(req && req.ep) || 1);\n    var slug = requireSlug(id);\n    if (ep !== 1) throw new Error(\"集号越界：TwiClip 每条视频只有 1 集（请求第 \" + ep + \" 集）\");\n    return fetchItem(slug).then(function (it) {\n      var m = baseMeta(it);\n      return videoUrlOf(slug).then(function (url) {\n        return {\n          id: id,\n          ep: 1,\n          ep_num: 1,\n          title: m.title,\n          duration: m.duration,\n          video_url: url,\n          streams: { main: url }\n        };\n      });\n    });\n  }\n};\n\nmodule.exports = source;\n",
+  "updateUrls": []
+}
