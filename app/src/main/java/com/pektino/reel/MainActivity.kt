@@ -1,6 +1,7 @@
 package com.pektino.reel
 
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
@@ -81,6 +82,12 @@ class MainActivity : AppCompatActivity() {
 
     // ── 历史页签（v3.7）──
     private var historyFilter = HIS_FILTER_OFFLINE
+    /** 历史页排序：false=最新在前（倒序，默认），true=最早在前（正序）——v3.9 */
+    private var historyAscending = false
+    /** 历史筛选条上的筛选项按钮（与 historyFilter 值绑定） */
+    private val historyFilterChips = ArrayList<Pair<TextView, Int>>()
+    /** 历史筛选条上的排序切换按钮 */
+    private var historySortChip: TextView? = null
     /** dbId -> 已缓存字节数（进入历史页签时快照） */
     private var historyBytes: Map<Int, Long> = emptyMap()
     /** 估算"基本完整缓存、可离线播放"的条目 */
@@ -164,6 +171,10 @@ class MainActivity : AppCompatActivity() {
         binding.downloadRecycler.layoutManager = LinearLayoutManager(this)
         binding.downloadRecycler.adapter = downloadAdapter
 
+        // v3.9：页签页面左右滑动切换页签（网格/列表形态；沉浸形态左右滑用于 seek，不启用）
+        attachHorizontalTabSwipe(binding.gridRecycler)
+        attachHorizontalTabSwipe(binding.downloadRecycler)
+
         // 抖音式上下滑动切换视频
         binding.reelPager.orientation = ViewPager2.ORIENTATION_VERTICAL
         binding.reelPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
@@ -174,7 +185,8 @@ class MainActivity : AppCompatActivity() {
                 reelAdapter?.setActive(position)
                 attachCurrentHolder(position)
                 playIfChanged(position, items)
-                if (position >= items.size - 2) loadTab(currentTab)
+                // 本地页签（收藏/下载/历史）无分页：不可触发 loadTab，否则历史页会重置回第一条
+                if (currentTab < FAV_TAB && position >= items.size - 2) loadTab(currentTab)
             }
         })
 
@@ -255,12 +267,7 @@ class MainActivity : AppCompatActivity() {
             tv.setOnClickListener {
                 if (currentTab != idx) {
                     // 手动切页签视为放弃未完成的位置恢复
-                    clearPendingRestore()
-                    currentTab = idx
-                    if (idx == FAV_TAB) refreshFavTab()
-                    if (idx == DL_TAB) refreshDownloadTab()
-                    if (idx == HIS_TAB) refreshHistoryTab()
-                    renderTab(idx)
+                    switchToTab(idx)
                 }
             }
             binding.tabBar.addView(tv)
@@ -269,7 +276,75 @@ class MainActivity : AppCompatActivity() {
         highlightTab()
     }
 
-    /** 历史筛选条：仅历史页签显示，三选项点选（v3.7.1 由顶部页签栏移入历史页内部） */
+    /** 切换到指定页签（点击页签栏 / 左右滑动共用） */
+    private fun switchToTab(idx: Int) {
+        if (idx < 0 || idx >= tabStates.size || idx == currentTab) return
+        clearPendingRestore()
+        currentTab = idx
+        if (idx == FAV_TAB) refreshFavTab()
+        if (idx == DL_TAB) refreshDownloadTab()
+        if (idx == HIS_TAB) refreshHistoryTab()
+        renderTab(idx)
+        scrollSelectedTabIntoView()
+    }
+
+    /** 切换页签后把选中页签滚到页签栏中间可见位置 */
+    private fun scrollSelectedTabIntoView() {
+        val child = tabViews.getOrNull(currentTab) ?: return
+        val hs = binding.tabBar.parent as? android.widget.HorizontalScrollView ?: return
+        val target = (child.left - hs.width / 2 + child.width / 2).coerceAtLeast(0)
+        hs.smoothScrollTo(target, 0)
+    }
+
+    /**
+     * 页签内容区左右滑动切换页签（v3.9）：只在水平位移明显且超过阈值时生效；
+     * 竖直滑动超过阈值即放弃本次手势，不影响原来的上下滚动。返回 false 不拦截事件。
+     */
+    private fun attachHorizontalTabSwipe(rv: RecyclerView) {
+        val density = resources.displayMetrics.density
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        val commitThreshold = 72f * density
+        rv.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            private var downX = 0f
+            private var downY = 0f
+            private var tracking = false
+
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = e.x
+                        downY = e.y
+                        tracking = true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (tracking) {
+                            val dx = kotlin.math.abs(e.x - downX)
+                            val dy = kotlin.math.abs(e.y - downY)
+                            // 先竖向移动超过阈值：判定为滚动列表，本次手势不再切页签
+                            if (dy > touchSlop && dy > dx) tracking = false
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (tracking) {
+                            val dx = e.x - downX
+                            val dy = e.y - downY
+                            if (kotlin.math.abs(dx) >= commitThreshold &&
+                                kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
+                            ) {
+                                // 左滑看下一页签，右滑看上一页签
+                                switchToTab(currentTab + if (dx < 0) 1 else -1)
+                            }
+                        }
+                        tracking = false
+                    }
+                    MotionEvent.ACTION_CANCEL -> tracking = false
+                }
+                return false
+            }
+        })
+    }
+
+    /** 历史筛选条：仅历史页签显示，三筛选选项 + 排序切换（v3.9） */
     private fun setupHistoryFilterBar() {
         val options = listOf(
             HIS_FILTER_OFFLINE to "离线可播",
@@ -279,7 +354,6 @@ class MainActivity : AppCompatActivity() {
         for ((f, label) in options) {
             val tv = TextView(this)
             tv.text = label
-            tv.tag = f
             tv.background = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_chip)
             tv.setPadding(20, 8, 20, 8)
             tv.textSize = 13f
@@ -287,10 +361,31 @@ class MainActivity : AppCompatActivity() {
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() }
-            tv.setOnClickListener { setHistoryFilter(it.tag as Int) }
+            tv.setOnClickListener { setHistoryFilter(f) }
             binding.filterBar.addView(tv)
+            historyFilterChips.add(tv to f)
         }
+
+        // 排序切换：最新在前（默认） ↔ 最早在前
+        val sort = TextView(this)
+        sort.background = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        sort.setPadding(20, 8, 20, 8)
+        sort.textSize = 13f
+        sort.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() }
+        sort.setOnClickListener { toggleHistorySort() }
+        binding.filterBar.addView(sort)
+        historySortChip = sort
         updateFilterSelection()
+    }
+
+    private fun toggleHistorySort() {
+        historyAscending = !historyAscending
+        updateFilterSelection()
+        refreshHistoryTab()
+        if (currentTab == HIS_TAB) renderTab(HIS_TAB)
     }
 
     private fun setHistoryFilter(f: Int) {
@@ -302,11 +397,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateFilterSelection() {
-        for (i in 0 until binding.filterBar.childCount) {
-            val tv = binding.filterBar.getChildAt(i) as TextView
-            val active = (tv.tag as Int) == historyFilter
+        for ((tv, f) in historyFilterChips) {
+            val active = f == historyFilter
             tv.setTextColor(if (active) 0xFFFF4D6D.toInt() else 0xCCFFFFFF.toInt())
             tv.paint.isFakeBoldText = active
+        }
+        historySortChip?.let {
+            it.text = if (historyAscending) "排序：最早在前" else "排序：最新在前"
+            it.setTextColor(0xCCFFFFFF.toInt())
         }
     }
 
@@ -327,15 +425,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadTab(idx: Int) {
         val st = tabStates[idx]
-        // 下载/历史页签：纯本地数据，不发起网络请求
+        // 下载/历史页签：纯本地数据，不发起网络请求。
+        // keepPosition=true：刷新数据不重置滚动/沉浸位置（页签切换的归零由 switchToTab→renderTab(idx) 负责）
         if (idx == DL_TAB) {
             st.end = true
-            renderTab(idx)
+            renderTab(idx, keepPosition = true)
             return
         }
         if (idx == HIS_TAB) {
             refreshHistoryTab()
-            renderTab(idx)
+            renderTab(idx, keepPosition = true)
             return
         }
         if (st.loading || st.end) return
@@ -487,9 +586,11 @@ class MainActivity : AppCompatActivity() {
             PlayerPool.pause()
             lastPlayedUrl = null
             gridAdapter.replace(st.items)
+            // 先记录是否存在待恢复位置：恢复请求（从播放页返回/进程重建）时不能再归零回顶
+            val restoring = pendingRestoreDbId != null || pendingRestorePos >= 0
             // 首屏数据就位后尝试恢复"正在观看的视频"位置（onResume 时数据可能尚未到达）
             tryResolvePendingRestore()
-            if (!keepPosition) {
+            if (!keepPosition && !restoring) {
                 // GONE→VISIBLE 同帧 scrollToPosition 在快速切页签下可能落在失效偏移上
                 // （顶部空白区），延迟到布局完成后执行并加页签守卫
                 binding.gridRecycler.post {
@@ -566,7 +667,7 @@ class MainActivity : AppCompatActivity() {
         val bytes = LinkedHashMap<Int, Long>()
         val offline = HashSet<Int>()
         val keys = runCatching { PlayerPool.cachedKeys() }.getOrDefault(emptySet())
-        val hist = HistoryStore.all()
+        val hist = HistoryStore.all(historyAscending)
         for (e in hist) {
             val key = "v${e.dbId}"
             if (key !in keys) continue
@@ -698,9 +799,13 @@ class MainActivity : AppCompatActivity() {
         // 因此播放页在翻页时持续记录 lastEntry，这里读取一次后清空。
         PlayerActivity.lastEntry?.let { watched ->
             PlayerActivity.lastEntry = null
-            pendingRestoreDbId = watched.dbId.takeIf { it > 0 }
-            pendingRestorePos = -1
-            pendingRestoreTab = currentTab
+            // 重建恢复中（savedInstanceState 已给出待恢复位置）：保留位置恢复，不覆盖
+            // 下载页签是独立列表（不使用 tabStates），不需要回滚到网格条目
+            if (pendingRestoreDbId == null && pendingRestorePos < 0 && currentTab != DL_TAB) {
+                pendingRestoreDbId = watched.dbId.takeIf { it > 0 }
+                pendingRestorePos = -1
+                pendingRestoreTab = currentTab
+            }
         }
         tryResolvePendingRestore()
     }
@@ -732,6 +837,10 @@ class MainActivity : AppCompatActivity() {
             val lm = binding.gridRecycler.layoutManager as? StaggeredGridLayoutManager
                 ?: return@post
             val clamped = pos.coerceIn(0, (gridAdapter.itemCount - 1).coerceAtLeast(0))
+            // v3.9：目标条目已在屏幕上可见时不滚动（避免返回页签时列表被硬拉到该条目顶部）
+            val firstVisible = lm.findFirstVisibleItemPositions(null).minOrNull() ?: -1
+            val lastVisible = lm.findLastVisibleItemPositions(null).maxOrNull() ?: -1
+            if (firstVisible >= 0 && clamped in firstVisible..lastVisible) return@post
             lm.scrollToPositionWithOffset(clamped, 0)
         }
     }

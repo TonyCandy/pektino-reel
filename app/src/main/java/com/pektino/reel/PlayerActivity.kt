@@ -1,8 +1,12 @@
 package com.pektino.reel
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.widget.PopupMenu
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -123,6 +127,8 @@ class PlayerActivity : AppCompatActivity() {
 
         adapter = ReelAdapter(items, showController = true, onTap = {}, onDownload = { entry ->
             startDownload(entry)
+        }, onInfo = { entry ->
+            showVideoInfo(entry)
         })
         adapter.setActive(startIndex)
         binding.pager.adapter = adapter
@@ -198,6 +204,134 @@ class PlayerActivity : AppCompatActivity() {
             true
         }
         menu.show()
+    }
+
+    /**
+     * 视频信息弹窗（v3.9）：分辨率/码率/大小/名称/上传者。
+     * 弹窗出现时暂停视频；弹窗关闭（含复制后）自动恢复播放。
+     * 文本可选中复制，另提供「复制全部」。
+     */
+    private fun showVideoInfo(entry: VideoEntry) {
+        PlayerPool.pause()
+        val p = PlayerPool.player
+
+        // 本地文件：从 ContentResolver / 文件路径取得文件名与实际大小
+        var localName: String? = null
+        var localSize = -1L
+        if (entry.isLocal) {
+            val raw = entry.url
+            if (raw.startsWith("content:")) {
+                runCatching {
+                    contentResolver.query(
+                        android.net.Uri.parse(raw),
+                        arrayOf(
+                            android.provider.OpenableColumns.DISPLAY_NAME,
+                            android.provider.OpenableColumns.SIZE
+                        ),
+                        null, null, null
+                    )?.use { c ->
+                        if (c.moveToFirst()) {
+                            localName = c.getString(0)
+                            if (!c.isNull(1)) localSize = c.getLong(1)
+                        }
+                    }
+                }
+            } else {
+                val path = if (raw.startsWith("file:")) android.net.Uri.parse(raw).path else raw
+                if (path != null) {
+                    val f = java.io.File(path)
+                    if (f.exists()) {
+                        localName = f.name
+                        localSize = f.length()
+                    }
+                }
+            }
+        }
+
+        val title = localName
+            ?: if (entry.account.isNotEmpty()) "@${entry.account} · #${entry.dbId}" else "视频 #${entry.dbId}"
+        val uploader = if (entry.account.isNotEmpty()) "@${entry.account}" else "未知"
+
+        // 时长（优先播放器实际时长）
+        val durationMs = p?.let {
+            if (it.duration > 0) it.duration else entry.durationSec * 1000L
+        } ?: (entry.durationSec * 1000L)
+        val durationSec = (durationMs / 1000L).coerceAtLeast(0L)
+
+        // 分辨率
+        var w = 0
+        var h = 0
+        p?.videoSize?.let { if (it.width > 0 && it.height > 0) { w = it.width; h = it.height } }
+        if (w <= 0) p?.videoFormat?.let { if (it.width > 0 && it.height > 0) { w = it.width; h = it.height } }
+
+        // 大小（字节）：本地文件取系统大小；网络优先取响应头观测值，退而用已缓存字节估算
+        var sizeBytes = if (entry.isLocal) localSize else PlayerPool.contentLengthOf(entry)
+        var sizeApprox = false
+        if (sizeBytes <= 0 && !entry.isLocal && entry.dbId > 0) {
+            val cached = PlayerPool.cachedBytes(entry.dbId)
+            if (cached > 0) {
+                sizeBytes = cached
+                sizeApprox = true
+            }
+        }
+
+        // 码率：轨道元数据 → 大小/时长估算
+        val trackBitrate = p?.videoFormat?.bitrate ?: 0
+        val avgBitrate = if (sizeBytes > 0 && durationSec > 0) sizeBytes * 8 / durationSec else 0L
+
+        val sb = StringBuilder()
+        sb.append("视频名称：").append(title)
+        if (entry.dbId > 0) sb.append("\n视频 ID：").append(entry.dbId)
+        sb.append("\n上传者：").append(uploader)
+        if (entry.tweetUrl.isNotEmpty()) sb.append("\n原推文：").append(entry.tweetUrl)
+        sb.append("\n时长：").append(formatDuration(durationSec))
+        sb.append("\n收藏数：").append(entry.favorites)
+        sb.append("\n\n分辨率：").append(if (w > 0 && h > 0) "$w × $h" else "未知")
+        sb.append("\n视频码率：")
+            .append(if (trackBitrate > 0) formatBitrate(trackBitrate.toLong()) + "（轨道信息）" else "未知")
+        if (avgBitrate > 0) {
+            sb.append("\n平均码率：").append(formatBitrate(avgBitrate)).append("（按大小/时长估算）")
+        }
+        sb.append("\n视频大小：")
+            .append(if (sizeBytes > 0) (if (sizeApprox) "约 " else "") + formatSize(sizeBytes) else "未知")
+        sb.append("\n来源：").append(if (entry.isLocal) "本地文件" else "网络")
+        val info = sb.toString()
+
+        val view = layoutInflater.inflate(R.layout.dialog_video_info, null)
+        view.findViewById<TextView>(R.id.infoText).text = info
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("视频信息")
+            .setView(view)
+            .setPositiveButton("复制全部") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("video_info", info))
+                Toast.makeText(this, "已复制视频信息", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("关闭", null)
+            .setOnDismissListener { PlayerPool.play() } // 关闭弹窗后视频自动播放
+            .show()
+    }
+
+    private fun formatDuration(sec: Long): String {
+        val h = sec / 3600
+        val m = (sec % 3600) / 60
+        val s = sec % 60
+        return if (h > 0) String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s)
+        else String.format(java.util.Locale.US, "%d:%02d", m, s)
+    }
+
+    private fun formatBitrate(bps: Long): String = when {
+        bps >= 1_000_000 -> String.format(java.util.Locale.US, "%.2f Mbps", bps / 1_000_000.0)
+        bps >= 1_000 -> String.format(java.util.Locale.US, "%.0f kbps", bps / 1_000.0)
+        else -> "$bps bps"
+    }
+
+    private fun formatSize(b: Long): String = when {
+        b >= 1L shl 30 -> String.format(java.util.Locale.US, "%.2f GB", b / 1073741824.0)
+        b >= 1L shl 20 -> String.format(java.util.Locale.US, "%.2f MB", b / 1048576.0)
+        b >= 1024 -> String.format(java.util.Locale.US, "%.1f KB", b / 1024.0)
+        else -> "$b B"
     }
 
     private fun toggleFav(entry: VideoEntry) {

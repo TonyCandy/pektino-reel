@@ -5,7 +5,7 @@
 ## 特性
 
 - 🎬 **原生 ExoPlayer 播放**（Media3 1.11.1），拒绝 WebView 播放器
-- ⚡ **Media3 DefaultPreloadManager 预载**：前方 10 条各预载前 10 秒、上 1 条预载 3 秒，竖滑近乎秒开
+- ⚡ **Media3 DefaultPreloadManager 预载**：仅当前视频和下个视频各预载前 10 秒（v3.9 起收敛，不再激进预载），竖滑近乎秒开
 - 📺 **双展示形态**：瀑布流海报墙（StaggeredGrid 2 列）+ 全屏沉浸竖滑（TikTok 式）
 - 🗂️ **站点页签全移植**：每日 / 每周 / 每月 / 所有时间 / 宝藏发掘 / 飙升 / 随机 / 收藏 / 下载（v3.8 起与源站导航同步；收藏与下载为本地持久化，原站收藏存 localStorage App 侧拿不到）
 - 🎛️ **播放控制**：倍速 0.5x~3.0x、横竖屏切换、静音、进度条、收藏、下载到 `Download/pektino`
@@ -106,6 +106,7 @@ gradle.bat assembleDebug --console=plain
 | v3.5 | 正式版：确认缓存机制全程正常（v3.1~v3.4 为诊断版本），恢复激进预载，移除诊断代码，保留单层 CacheDataSource 结构 |
 | v3.6 | **退出播放回到正在观看的视频**：PlayerActivity 翻页时持续记录 lastEntry，MainActivity.onResume 按 dbId 定位并 scrollToPositionWithOffset 恢复（找不到时才回顶）；补齐 savedInstanceState 保存/恢复（页签/形态/滚动位置），修 Activity 被系统回收重建后回顶的问题 |
 | v3.7 | **观看历史 + 离线筛选器**（用户需求）：新增 HistoryStore（filesDir/history.json，播放即记录，上限 200 条）+ 历史页签，与 SimpleCache 实时求交集：默认「筛选：离线」只列缓存字节数 ≥ 时长×100KB/s 的条目（断网可播），可切「筛选：全部」「筛选：联网」；历史条目徽标显示已缓存大小或"未缓存·需联网"。同批：① freshCache 加 30min TTL（过期重新解析，修遗留清单）；② PlayerActivity 进程死亡兑底（savedInstanceState 恢复播放列表/位置）；③ 解析器夹具测试（真实 SSR 快照 5 用例，JVM 单测需 `testImplementation("org.json:json:20240303")` 替换 android.jar 桩——否则 parse() 静默返回空，测试全假失败）；④ 零结果自诊断文案（解析为空提示站点改版+仓库地址）；⑤ R8 收缩（7.47MB→1.83MB）+ 正式签名（keystore.properties 可选注入，无则回退 debug）；⑥ GitHub Actions CI（JVM17+SDK 自动构建，tag 触发 Release 发布） |
+| v3.9.0 | 下载页本地播放闪退修复（rankOf 越界 + 本地数据源分流）；历史页签按观看时间正/倒序排序；历史页滚动回顶修复；页签内容区左右滑切换页签；预载收敛为当前+下一条各前 10s；播放页新增「信息」弹窗（分辨率/码率/大小/名称/上传者，可选中复制，打开暂停、关闭自动播放）；返回页签偶发回顶修复 |
 | v3.7.1~v3.7.3 | 稳定性修复：① 历史页点击闪退（页签状态数组少一槽越界）；② 筛选器移入历史页签内部；③ 沉浸模式切页签返回黑帧（ViewHolder 未就绪补挂）；④ 渲染异常自愈（不再出现半渲染纯黑）；⑤ 历史页滚动刷新回顶（本地页签误触发分页钩子，见 v3.7.3） |
 
 ## 参考项目

@@ -23,7 +23,8 @@ class ReelAdapter(
     private var entries: List<VideoEntry>,
     private val showController: Boolean,
     private val onTap: () -> Unit,
-    private val onDownload: (VideoEntry) -> Unit = {}
+    private val onDownload: (VideoEntry) -> Unit = {},
+    private val onInfo: (VideoEntry) -> Unit = {}
 ) : RecyclerView.Adapter<ReelAdapter.Holder>() {
 
     var activePosition = -1
@@ -66,6 +67,9 @@ class ReelAdapter(
             holder.seekHelper.bind()
             b.playerView.findViewById<View>(R.id.btnDownload)?.setOnClickListener {
                 onDownload(item)
+            }
+            b.playerView.findViewById<View>(R.id.btnInfo)?.setOnClickListener {
+                onInfo(item)
             }
         } else {
             b.playerView.useController = false

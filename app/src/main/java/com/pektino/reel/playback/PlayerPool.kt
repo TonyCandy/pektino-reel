@@ -1,6 +1,7 @@
 package com.pektino.reel.playback
 
 import android.content.Context
+import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -8,6 +9,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -28,16 +32,15 @@ import kotlin.concurrent.thread
 /**
  * 全局播放池（Application 级单例）：
  *  - 单 ExoPlayer + DefaultPreloadManager，共享同一个 SimpleCache
- *  - 预加载策略：前方 10 条（dist=+1..+10）各预载前 10s，上一条(dist=-1) 3s，更远不预载
+ *  - 预加载策略：仅当前视频(distance=0)与下一个视频(distance=+1)各预载前 10s，更远不预载（v3.9）
  *  - 网络层走 OkHttp，支持中转前缀重写 + HTTP/SOCKS 代理（video.twimg.com 直连受限时使用）
  */
 @UnstableApi
 object PlayerPool {
 
     private const val PRELOAD_NEXT_MS = 10_000L
-    private const val PRELOAD_PREV_MS = 3_000L
-    /** 向前预载的条数（每条预载前 PRELOAD_NEXT_MS） */
-    private const val PRELOAD_FORWARD_COUNT = 10
+    /** v3.9 起取消激进预载：只预载当前视频和下个视频的前 10s（见 statusControl） */
+    private const val PRELOAD_FORWARD_COUNT = 1
     private const val CACHE_MAX_BYTES = 1024L * 1024 * 1024
     private const val UA =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
@@ -107,18 +110,23 @@ object PlayerPool {
                         .build()
                     resp = chain.proceed(alt)
                 }
+                recordContentLength(chain.request().url.toString(), resp.headers)
                 resp
             }
             .apply { ProxySettings.buildProxy()?.let { proxy(it) } }
             .build()
 
         // 油猴脚本亲证：不携带 Referer 是解决 twimg 403 的关键
-        val upstream: DataSource.Factory = OkHttpDataSource.Factory(okClient)
+        val httpUpstream: DataSource.Factory = OkHttpDataSource.Factory(okClient)
             .setUserAgent(UA)
 
-        val dataSourceFactory = CacheDataSource.Factory()
+        // v3.9：本地文件（content:// / file:// / 绝对路径，下载页）需绕过 OkHttp 与磁盘缓存，
+        // 直接由 DefaultDataSource 交给 ContentResolver / FileDataSource；网络视频依旧走缓存
+        val localFactory: DataSource.Factory = DefaultDataSource.Factory(ctx, httpUpstream)
+        val cachedFactory = CacheDataSource.Factory()
             .setCache(cache!!)
-            .setUpstreamDataSourceFactory(upstream)
+            .setUpstreamDataSourceFactory(localFactory)
+        val dataSourceFactory = buildRoutingDataSourceFactory(localFactory, cachedFactory)
 
         val statusControl =
             object : TargetPreloadStatusControl<Int, DefaultPreloadManager.PreloadStatus> {
@@ -126,11 +134,10 @@ object PlayerPool {
                     rankingData: Int
                 ): DefaultPreloadManager.PreloadStatus {
                     val distance = rankingData - currentRank
-                    return when {
-                        distance in 1..PRELOAD_FORWARD_COUNT ->
+                    // v3.9：只加载当前视频和下个视频的前 10s，其余不预载
+                    return when (distance) {
+                        in 0..PRELOAD_FORWARD_COUNT ->
                             DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(PRELOAD_NEXT_MS)
-                        distance == -1 ->
-                            DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(PRELOAD_PREV_MS)
                         else ->
                             DefaultPreloadManager.PreloadStatus.PRELOAD_STATUS_NOT_PRELOADED
                     }
@@ -159,8 +166,8 @@ object PlayerPool {
             override fun onPlayerError(error: PlaybackException) {
                 val cause = error.cause
                 val code = (cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
-                // 链接失效类错误：优先用已解析的新鲜直链无缝换源重试
-                if (code == 403 || code == 404) {
+                // 链接失效类错误：优先用已解析的新鲜直链无缝换源重试（仅网络视频；本地文件不适用）
+                if (lastEntry?.isLocal == false && (code == 403 || code == 404)) {
                     val entry = lastEntry
                     if (entry != null && !retriedWithFresh) {
                         if (code == 404) {
@@ -185,7 +192,9 @@ object PlayerPool {
                         }
                     }
                 }
-                val msg = when (cause) {
+                val msg = if (lastEntry?.isLocal == true) {
+                    "本地文件无法播放：文件可能已被删除或损坏（${cause?.message ?: error.message ?: "未知错误"}）"
+                } else when (cause) {
                     is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException ->
                         when (cause.responseCode) {
                             403 -> "HTTP 403：CDN 拒绝了请求。请更换代理出口节点（如美国/日本/新加坡）后再试"
@@ -199,6 +208,50 @@ object PlayerPool {
                 onError?.invoke(msg)
             }
         })
+    }
+
+    /**
+     * 数据源路由（v3.9）：本地 Uri（content/file/无 scheme）→ localFactory（无缓存，直接读本地）；
+     * 网络 Uri → cachedFactory（CacheDataSource + OkHttp，带 1024MB LRU 缓存）。
+     */
+    private fun buildRoutingDataSourceFactory(
+        localFactory: DataSource.Factory,
+        cachedFactory: DataSource.Factory
+    ): DataSource.Factory = DataSource.Factory {
+        val listeners = java.util.concurrent.CopyOnWriteArrayList<TransferListener>()
+        object : DataSource {
+            private var delegate: DataSource? = null
+
+            override fun addTransferListener(transferListener: TransferListener) {
+                listeners.add(transferListener)
+            }
+
+            override fun open(dataSpec: DataSpec): Long {
+                runCatching { delegate?.close() }
+                val scheme = dataSpec.uri.scheme
+                val isLocal = scheme == null || scheme == "content" || scheme == "file"
+                val ds = (if (isLocal) localFactory else cachedFactory).createDataSource()
+                for (l in listeners) ds.addTransferListener(l)
+                delegate = ds
+                return ds.open(dataSpec)
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                delegate?.read(buffer, offset, length) ?: C.RESULT_END_OF_INPUT
+
+            override fun getUri(): Uri? = delegate?.uri
+
+            override fun getResponseHeaders(): Map<String, List<String>> =
+                delegate?.responseHeaders ?: emptyMap()
+
+            override fun close() {
+                try {
+                    delegate?.close()
+                } finally {
+                    delegate = null
+                }
+            }
+        }
     }
 
     /** 加入预加载清单：内部已隔离异常并切主线程，预加载失败绝不影响界面展示 */
@@ -218,8 +271,20 @@ object PlayerPool {
     }
 
     private fun rankOf(entry: VideoEntry): Int {
-        addToPlaylist(listOf(entry))
-        return rankByUrl.getValue(entry.url)
+        // 若不在预载清单中（例如下载页本地条目/未经过 loadTab 预取的条目），同步登记一槽，
+        // 不能沿用旧实现 getValue（对未知 URL 会抛 NoSuchElementException 直接闪退）
+        rankByUrl[entry.url]?.let { return it }
+        val rank = rankCounter
+        rankByUrl[entry.url] = rank
+        rankCounter++
+        val pm = preloadManager
+        if (pm != null) {
+            try {
+                pm.add(entry.toMediaItem(), rank)
+            } catch (_: Exception) {
+            }
+        }
+        return rank
     }
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -237,6 +302,11 @@ object PlayerPool {
     fun playAt(entry: VideoEntry) {
         lastEntry = entry
         retriedWithFresh = false
+        if (entry.isLocal) {
+            // 本地文件（下载页）：不记录观看历史、不解析新鲜直链、不进预载清单
+            mainHandler.post { playAtInternal(entry, null) }
+            return
+        }
         // 观看历史：播放即记录（去重前插，落盘在 HistoryStore 内部静默完成）
         HistoryStore.record(entry)
         mainHandler.post { playAtInternal(entry, null) }
@@ -268,6 +338,13 @@ object PlayerPool {
 
     private fun playAtInternal(entry: VideoEntry, overrideUrl: String?) {
         val p = player ?: return
+        if (entry.isLocal) {
+            // 本地文件直接交给 ExoPlayer（ContentResolver / File），不进预载管理器
+            p.setMediaItem(entry.toMediaItem(overrideUrl ?: entry.url))
+            p.prepare()
+            p.play()
+            return
+        }
         val pm = preloadManager ?: return
         currentRank = rankOf(entry)
         pm.setCurrentPlayingIndex(currentRank)
@@ -326,6 +403,44 @@ object PlayerPool {
 
     fun pause() {
         player?.pause()
+    }
+
+    /** 恢复播放（信息弹窗关闭后自动继续播放用） */
+    fun play() {
+        player?.play()
+    }
+
+    /** URL（去 query）-> 视频总字节数（来自 Content-Range / Content-Length，供信息弹窗显示大小） */
+    private val contentLengths = ConcurrentHashMap<String, Long>()
+
+    private fun recordContentLength(url: String, headers: okhttp3.Headers) {
+        runCatching {
+            var total = 0L
+            val cr = headers["Content-Range"]
+            if (cr != null) {
+                val slash = cr.lastIndexOf('/')
+                if (slash >= 0) total = cr.substring(slash + 1).trim().toLongOrNull() ?: 0L
+            }
+            if (total <= 0L && cr == null) {
+                // 206 分段响应的 Content-Length 只是片段长度，不能当总大小
+                val cl = headers["Content-Length"]?.toLongOrNull() ?: 0L
+                if (cl > 0) total = cl
+            }
+            if (total > 0L) contentLengths[url.substringBefore('?')] = total
+        }
+    }
+
+    /** 已观测到的视频总大小（字节）；未知返回 0 */
+    fun contentLengthOf(entry: VideoEntry): Long {
+        if (entry.isLocal) return 0L
+        val bases = listOf(
+            entry.url.substringBefore('?'),
+            ProxySettings.rewrite(entry.url).substringBefore('?')
+        )
+        for (b in bases) {
+            contentLengths[b]?.let { if (it > 0L) return it }
+        }
+        return 0L
     }
 
     /** "退出清缓存"：清空缓存目录 */
